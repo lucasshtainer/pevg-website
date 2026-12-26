@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 export class ApiError extends Error {
@@ -38,34 +39,61 @@ export async function storeImage(url: string): Promise<string> {
 
 export const newId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+/** crypto.randomUUID is missing when the site is opened over plain http, such as from a phone on the same network. */
+export function newUuid(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+
 const QUESTION = "You have changes that are not saved. Leave without saving?";
 
 /** Warns before closing the tab, following a link, or going back while there are unsaved changes. */
 export function useUnsavedWarning(dirty: boolean) {
-  const guard = useRef(false);
+  const router = useRouter();
+  const isDirty = useRef(dirty);
+  // True while an extra history entry for this page is in place. It catches the first press of Back.
+  const guarded = useRef(false);
+
   useEffect(() => {
-    if (!dirty) return;
-    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    isDirty.current = dirty;
+    if (dirty && !guarded.current) {
+      window.history.pushState(window.history.state, "", window.location.href);
+      guarded.current = true;
+    }
+  }, [dirty]);
+
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty.current) e.preventDefault();
+    };
+    const onBack = () => {
+      if (!guarded.current) return;
+      if (isDirty.current && !window.confirm(QUESTION)) {
+        window.history.pushState(window.history.state, "", window.location.href);
+        return;
+      }
+      // Back only used up the extra entry, so go one further to really leave.
+      guarded.current = false;
+      isDirty.current = false;
+      window.history.back();
+    };
     const onClick = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.("a[href], [data-leaves]");
       if (!link || link.getAttribute("target") === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      if (!window.confirm(QUESTION)) {
+      const stop = () => {
         e.preventDefault();
         e.stopPropagation();
-      }
-    };
-    // An extra history entry catches the first press of Back.
-    if (!guard.current) {
-      window.history.pushState(window.history.state, "", window.location.href);
-      guard.current = true;
-    }
-    const onBack = () => {
-      if (window.confirm(QUESTION)) {
-        window.removeEventListener("popstate", onBack);
-        window.removeEventListener("beforeunload", onUnload);
-        window.history.back();
-      } else {
-        window.history.pushState(window.history.state, "", window.location.href);
+      };
+      if (isDirty.current && !window.confirm(QUESTION)) return stop();
+      const href = link.getAttribute("href");
+      if (guarded.current && href) {
+        // Replace the extra entry, so Back does not show this page twice.
+        stop();
+        guarded.current = false;
+        router.replace(href);
       }
     };
     window.addEventListener("beforeunload", onUnload);
@@ -76,5 +104,5 @@ export function useUnsavedWarning(dirty: boolean) {
       window.removeEventListener("popstate", onBack);
       document.removeEventListener("click", onClick, true);
     };
-  }, [dirty]);
+  }, [router]);
 }

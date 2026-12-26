@@ -9,7 +9,8 @@ import { createToken, fingerprint, passwordMatches, type Secrets, SESSION_DAYS, 
 const COOKIE = "pevg_admin";
 const WINDOW_MINUTES = 15;
 const MAX_PER_VISITOR = 5;
-const MAX_TOTAL = 100;
+// High enough that a few strangers cannot lock the board out for long.
+const MAX_TOTAL = 300;
 
 /** Null unless both values are really set, so an unconfigured site stays locked. */
 export function getSecrets(): Secrets | null {

@@ -14,6 +14,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <Shell title={row ? row.title : "Add event"} back={["/admin/events", "All events"]}>
       <EventForm
+        version={row?.updatedAt.toISOString()}
         people={speakers.map((s) => ({ id: s.id, name: s.name, detail: [s.title, s.firm].filter(Boolean).join(", ") }))}
         initial={{
           id: row?.id,

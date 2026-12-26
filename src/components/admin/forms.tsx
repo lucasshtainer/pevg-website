@@ -41,10 +41,10 @@ function useDelete(collection: string, id: string | undefined, name: string) {
   );
 }
 
-export function PersonForm({ kind, initial }: { kind: "board" | "speakers"; initial: PersonValue }) {
+export function PersonForm({ kind, initial, version }: { kind: "board" | "speakers"; initial: PersonValue; version?: string }) {
   const remove = useDelete(kind, initial.id, initial.name);
   return (
-    <Editor initial={initial} path={kind} imageKey="photoUrl" backTo={initial.id ? undefined : `/admin/${kind}?done=added`} aside={remove}>
+    <Editor initial={initial} path={kind} version={version} imageKey="photoUrl" backTo={initial.id ? undefined : () => `/admin/${kind}?done=added`} aside={remove}>
       {(v, set, err) => (
         <>
           <TextField label="Name" required max={80} value={v.name} onChange={(x) => set("name", x)} error={err.name} />
@@ -88,10 +88,10 @@ export type EventValue = {
   speakerIds: string[];
 };
 
-export function EventForm({ initial, people }: { initial: EventValue; people: { id: string; name: string; detail: string }[] }) {
+export function EventForm({ initial, version, people }: { initial: EventValue; version?: string; people: { id: string; name: string; detail: string }[] }) {
   const remove = useDelete("events", initial.id, initial.title);
   return (
-    <Editor initial={initial} path="events" imageKey="imageUrl" backTo={initial.id ? undefined : "/admin/events?done=added"} aside={remove}>
+    <Editor initial={initial} path="events" version={version} imageKey="imageUrl" backTo={initial.id ? undefined : (v) => `/admin/events?done=${v.published ? "added" : "draft"}`} aside={remove}>
       {(v, set, err) => (
         <>
           <TextField label="Title" required max={120} value={v.title} onChange={(x) => set("title", x)} error={err.title} />
@@ -120,6 +120,7 @@ export function EventForm({ initial, people }: { initial: EventValue; people: { 
             ) : (
               <p className="mt-1 text-muted">Add people under Speakers first, then link them here.</p>
             )}
+            {err.speakerIds && <p role="alert" className="mt-1.5 text-sm font-medium text-danger">{err.speakerIds}</p>}
           </fieldset>
           <Check label="Published" hint="Drafts are only visible here in the admin panel." checked={v.published} onChange={(x) => set("published", x)} />
         </>
@@ -180,9 +181,9 @@ function Repeater<T extends { id: string }>({
 
 const corners = ["Top left", "Top right", "Bottom left", "Bottom right"];
 
-export function HomeForm({ initial }: { initial: Content["home"] }) {
+export function HomeForm({ initial, version }: { initial: Content["home"]; version?: string }) {
   return (
-    <Editor initial={initial} path="settings/home">
+    <Editor initial={initial} path="settings/home" version={version}>
       {(v, set, err) => (
         <>
           <TextField label="Headline" required max={90} hint="It resizes to fill the page. Short headlines look largest." value={v.headline} onChange={(x) => set("headline", x)} error={err.headline} />
@@ -221,9 +222,9 @@ export function HomeForm({ initial }: { initial: Content["home"] }) {
   );
 }
 
-export function AboutForm({ initial }: { initial: Content["about"] }) {
+export function AboutForm({ initial, version }: { initial: Content["about"]; version?: string }) {
   return (
-    <Editor initial={initial} path="settings/about">
+    <Editor initial={initial} path="settings/about" version={version}>
       {(v, set, err) => (
         <>
           <LongField label="Who we are" rows={7} max={3000} hint="Leave an empty line to start a new paragraph." value={v.who} onChange={(x) => set("who", x)} error={err.who} />
@@ -245,9 +246,9 @@ export function AboutForm({ initial }: { initial: Content["about"] }) {
   );
 }
 
-export function RecruitingForm({ initial }: { initial: Content["recruiting"] }) {
+export function RecruitingForm({ initial, version }: { initial: Content["recruiting"]; version?: string }) {
   return (
-    <Editor initial={initial} path="settings/recruiting">
+    <Editor initial={initial} path="settings/recruiting" version={version}>
       {(v, set, err) => (
         <>
           <Check label="Recruiting is open" hint="The Apply button shows only when this is on and there is an application link." checked={v.open} onChange={(x) => set("open", x)} />
@@ -284,9 +285,9 @@ export function RecruitingForm({ initial }: { initial: Content["recruiting"] }) 
   );
 }
 
-export function ContactForm({ initial }: { initial: Content["contact"] }) {
+export function ContactForm({ initial, version }: { initial: Content["contact"]; version?: string }) {
   return (
-    <Editor initial={initial} path="settings/contact">
+    <Editor initial={initial} path="settings/contact" version={version}>
       {(v, set, err) => (
         <>
           <p className="text-muted">Anything you leave empty is hidden on the site.</p>

@@ -4,6 +4,12 @@ export const DESCRIPTION = "PEVG is a student club at Columbia University for le
 /** The public address, used for the sitemap and link previews. */
 export function siteUrl(): string {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  const url = process.env.SITE_URL || (host ? `https://${host}` : "http://localhost:3000");
-  return url.replace(/\/+$/, "");
+  const fallback = host ? `https://${host}` : "http://localhost:3000";
+  const given = process.env.SITE_URL?.trim();
+  if (!given) return fallback;
+  try {
+    return new URL(/^https?:\/\//i.test(given) ? given : `https://${given}`).origin;
+  } catch {
+    return fallback;
+  }
 }

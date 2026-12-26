@@ -84,8 +84,9 @@ function Tools({ onLogOut }: { onLogOut: () => void }) {
 }
 
 export function Done({ what }: { what?: string }) {
-  if (what !== "added" && what !== "deleted") return null;
-  return <p role="status" className="mb-6 bg-columbia/50 px-4 py-3 font-medium text-navy">{what === "added" ? "Added. The site is up to date." : "Deleted. The site is up to date."}</p>;
+  const text = { added: "Added. The site is up to date.", draft: "Saved as a draft. Turn on Published when it is ready for the site.", deleted: "Deleted. The site is up to date." }[what ?? ""];
+  if (!text) return null;
+  return <p role="status" className="mb-6 bg-columbia/50 px-4 py-3 font-medium text-navy">{text}</p>;
 }
 
 export const AddLink = ({ href, children }: { href: string; children: ReactNode }) => <Link href={href} className={buttons.main}>{children}</Link>;

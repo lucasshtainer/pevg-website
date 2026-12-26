@@ -13,6 +13,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <Shell title={row ? row.name : "Add board member"} back={["/admin/board", "All board members"]}>
       <PersonForm
         kind="board"
+        version={row?.updatedAt.toISOString()}
         initial={{
           id: row?.id,
           name: row?.name ?? "",

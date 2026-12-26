@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
-import { ApiError, api, storeImage, useUnsavedWarning } from "./client";
+import { ApiError, api, newUuid, storeImage, useUnsavedWarning } from "./client";
 import { buttons } from "./fields";
 
 type Set<T> = <K extends keyof T>(key: K, value: T[K]) => void;
@@ -10,6 +10,7 @@ type Set<T> = <K extends keyof T>(key: K, value: T[K]) => void;
 export function Editor<T extends object>({
   initial,
   path,
+  version: loadedVersion,
   imageKey,
   backTo,
   children,
@@ -17,10 +18,12 @@ export function Editor<T extends object>({
 }: {
   initial: T;
   path: string;
+  /** When this copy was last saved. Lets the server refuse to overwrite newer work. */
+  version?: string;
   /** The field that holds a picture, if there is one. */
   imageKey?: keyof T & string;
   /** Where to go after a new item is created. */
-  backTo?: string;
+  backTo?: (value: T) => string;
   children: (value: T, set: Set<T>, errors: Record<string, string>) => ReactNode;
   aside?: ReactNode;
 }) {
@@ -28,6 +31,8 @@ export function Editor<T extends object>({
   const form = useRef<HTMLFormElement>(null);
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
+  const [version, setVersion] = useState(loadedVersion);
+  const [createId] = useState(newUuid);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -52,10 +57,15 @@ export function Editor<T extends object>({
         // Keep the stored address, so trying again after an error does not upload twice.
         setValue((v) => (v[imageKey] === value[imageKey] ? { ...v, [imageKey]: url } : v));
       }
-      await api(path, "PUT", next);
+      const result = await api<{ version: string }>(path, "PUT", backTo ? { ...next, createId } : { ...next, version });
+      setVersion(result.version);
       setSaved(next);
-      setState("saved");
-      if (backTo) router.push(backTo);
+      if (backTo) {
+        // Stays in "saving" until the list opens, so a second click cannot add it twice.
+        router.replace(backTo(next));
+      } else {
+        setState("saved");
+      }
       router.refresh();
     } catch (error) {
       setState("error");

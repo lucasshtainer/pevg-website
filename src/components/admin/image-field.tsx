@@ -105,6 +105,7 @@ function Cropper({ source, shape, onCancel, onDone }: { source: string; shape: S
   const [center, setCenter] = useState({ x: 0.5, y: shape === "person" ? 0.42 : 0.5 });
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const last = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -123,7 +124,10 @@ function Cropper({ source, shape, onCancel, onDone }: { source: string; shape: S
   function drag(e: React.PointerEvent) {
     if (e.buttons !== 1 || !frame.current) return;
     const box = frame.current.getBoundingClientRect();
-    pan((-e.movementX / box.width) * cropW, (-e.movementY / box.height) * cropH);
+    // movementX is unreliable for touch in some browsers, so measure from the last position.
+    const [dx, dy] = [e.clientX - last.current.x, e.clientY - last.current.y];
+    last.current = { x: e.clientX, y: e.clientY };
+    pan((-dx / box.width) * cropW, (-dy / box.height) * cropH);
   }
 
   async function finish() {
@@ -157,6 +161,10 @@ function Cropper({ source, shape, onCancel, onDone }: { source: string; shape: S
         e.preventDefault();
         onCancel();
       }}
+      onKeyDown={(e) => {
+        // Enter in the zoom slider would submit the form behind this dialog.
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault();
+      }}
       aria-label="Crop picture"
       className="m-auto w-[min(34rem,calc(100%-1.5rem))] rounded-sm bg-white p-5 text-ink backdrop:bg-navy/70 sm:p-6"
     >
@@ -167,7 +175,10 @@ function Cropper({ source, shape, onCancel, onDone }: { source: string; shape: S
         tabIndex={0}
         role="group"
         aria-label="Crop area. Use the arrow keys to move the picture."
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          last.current = { x: e.clientX, y: e.clientY };
+        }}
         onPointerMove={drag}
         onKeyDown={(e) => {
           const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];

@@ -14,6 +14,9 @@ export class UserError extends Error {
   }
 }
 
+export const conflict = () =>
+  new UserError("Someone else saved changes to this while you were editing, so yours were not saved. Copy anything you want to keep, then reload the page.", 409);
+
 const fail = (message: string, status: number, fields?: Record<string, string>) =>
   Response.json({ error: message, fields }, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -63,7 +66,8 @@ export function adminRoute<P = Record<string, never>>(handler: Handler<P>) {
 export async function readJson(request: Request): Promise<unknown> {
   if (!request.headers.get("content-type")?.startsWith("application/json")) throw new UserError("Expected JSON.", 415);
   try {
-    return await request.json();
+    // Postgres cannot store the NUL character, which some copied text contains.
+    return JSON.parse(await request.text(), (_, value) => (typeof value === "string" ? value.replaceAll("\0", "") : value));
   } catch {
     throw new UserError("The request could not be read.");
   }

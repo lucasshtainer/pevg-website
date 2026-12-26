@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- tiny admin thumbnails */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError, api } from "./client";
 import { DeleteButton } from "./confirm";
 import { buttons } from "./fields";
@@ -15,14 +15,29 @@ export function PeopleList({ collection, rows }: { collection: "board" | "speake
   const [draft, setDraft] = useState<Row[] | null>(null);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
 
-  async function saveOrder(next: Row[]) {
+  // One request at a time, always ending with the newest order. Otherwise a slow
+  // early request could arrive last and undo later moves.
+  const waiting = useRef<Row[] | null>(null);
+  const sending = useRef(false);
+
+  async function saveOrder(latest: Row[]) {
+    waiting.current = latest;
+    if (sending.current) return;
+    sending.current = true;
     setNote({ text: "Saving order" });
     try {
-      await api(`${collection}/order`, "PUT", { ids: next.map((r) => r.id) });
+      while (waiting.current) {
+        const next: Row[] = waiting.current;
+        waiting.current = null;
+        await api(`${collection}/order`, "PUT", { ids: next.map((r) => r.id) });
+      }
       setNote({ text: "Order saved." });
     } catch (e) {
+      waiting.current = null;
       setDraft(null);
       setNote({ text: `The order was not saved. ${e instanceof ApiError ? e.message : "Try again."}`, bad: true });
+    } finally {
+      sending.current = false;
     }
     router.refresh();
   }

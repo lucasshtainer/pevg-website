@@ -14,8 +14,14 @@ export type Speaker = typeof speakers.$inferSelect;
 export type EventRow = typeof events.$inferSelect;
 export type EventWithSpeakers = EventRow & { speakers: Speaker[] };
 
+const getSettings = cache(async () => (await getDb()).select().from(settings));
+
+/** When a section was last saved. The edit form sends it back so newer work is never overwritten. */
+export const getSectionVersion = async (key: SectionKey) =>
+  (await getSettings()).find((r) => r.key === key)?.updatedAt.toISOString();
+
 export const getContent = cache(async (): Promise<Content> => {
-  const rows = await (await getDb()).select().from(settings);
+  const rows = await getSettings();
   const saved = new Map(rows.map((r) => [r.key, r.value]));
   const entries = (Object.keys(sections) as SectionKey[]).map((key) => {
     const value = saved.get(key);

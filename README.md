@@ -47,6 +47,8 @@ Every push to `main` deploys again. Each build also updates the database tables 
 
 Pull requests get preview sites. By default these use the same database as the real site, so edits made there are real. To avoid that, turn on Neon's preview branches when you connect the database, or limit `DATABASE_URL` to Production.
 
+If the very first build is interrupted and later builds say a table "already exists", open the database in Neon, delete the half-made tables, and redeploy. This only applies before you have added content.
+
 ## Change the admin password
 
 1. In Vercel, open **Settings > Environment Variables** and edit `ADMIN_PASSWORD`. Locally, edit `.env.local`.

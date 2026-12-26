@@ -4,6 +4,6 @@ import typescript from "eslint-config-next/typescript";
 const config = [
   ...core,
   ...typescript,
-  { ignores: [".next/**", ".data/**", "node_modules/**", "next-env.d.ts"] },
+  { ignores: [".claude/**", ".next/**", ".data/**", "node_modules/**", "next-env.d.ts"] },
 ];
 export default config;

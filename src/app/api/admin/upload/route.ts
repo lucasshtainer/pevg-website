@@ -14,6 +14,7 @@ export const POST = adminRoute(async (request) => {
   if (data.length > MAX_BYTES) throw tooBig();
 
   const wrongType = () => new UserError("That file is not a JPG, PNG or WebP image.", 415);
+  if (!data.length) throw wrongType();
   const image = sharp(data, { limitInputPixels: 40_000_000 });
   const info = await image.metadata().catch(() => {
     throw wrongType();
