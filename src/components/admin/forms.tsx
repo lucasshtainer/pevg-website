@@ -203,7 +203,7 @@ export function HomeForm({ initial, version }: { initial: Content["home"]; versi
               ))}
             </div>
           </Group>
-          <Group title="Deal journey" hint="The line that draws itself as visitors scroll. It always has five stages.">
+          <Group title="Member journey" hint="A member's path through the club, drawn as visitors scroll. It always has five stages.">
             <TextField label="Heading" required max={80} value={v.journeyTitle} onChange={(x) => set("journeyTitle", x)} error={err.journeyTitle} />
             {v.journeyStages.map((stage, i) => {
               const edit = (patch: Partial<typeof stage>) => set("journeyStages", v.journeyStages.map((s, j) => (j === i ? { ...s, ...patch } : s)));
