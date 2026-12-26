@@ -6,6 +6,7 @@ import { del, put } from "@vercel/blob";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { images } from "@/db/schema";
+import { dataDir } from "@/lib/data-dir";
 
 /** The only thing the app knows about image storage. */
 export interface ImageStorage {
@@ -34,23 +35,23 @@ const blobStorage: ImageStorage = {
   },
 };
 
-const folder = path.join(process.cwd(), ".data", "uploads");
+const folder = () => path.join(dataDir(), "uploads");
 const NAME = /^[a-z0-9-]+\.(jpg|png|webp)$/;
 
 const diskStorage: ImageStorage = {
   async save(data, type) {
     const name = fileName(type);
-    await mkdir(folder, { recursive: true });
-    await writeFile(path.join(folder, name), data);
+    await mkdir(folder(), { recursive: true });
+    await writeFile(path.join(folder(), name), data);
     return `/uploads/${name}`;
   },
   async remove(url) {
     const name = url.replace(/^\/uploads\//, "");
-    if (url.startsWith("/uploads/") && NAME.test(name)) await unlink(path.join(folder, name)).catch(() => {});
+    if (url.startsWith("/uploads/") && NAME.test(name)) await unlink(path.join(folder(), name)).catch(() => {});
   },
 };
 
-/** For hosts without a Blob store, such as Render: their own disks are wiped on every restart. */
+/** For a site with a Neon database but no Blob store. */
 const databaseStorage: ImageStorage = {
   async save(data, type) {
     const name = fileName(type);
@@ -65,13 +66,13 @@ const databaseStorage: ImageStorage = {
 /** Reads an image that this site serves itself, from /uploads. */
 export async function readImage(name: string): Promise<Buffer | null> {
   if (!NAME.test(name)) return null;
-  if (!process.env.DATABASE_URL) return readFile(path.join(folder, name)).catch(() => null);
+  if (!process.env.DATABASE_URL) return readFile(path.join(folder(), name)).catch(() => null);
   const [row] = await (await getDb()).select({ data: images.data }).from(images).where(eq(images.name, name));
   return row ? Buffer.from(row.data, "base64") : null;
 }
 
 export function getStorage(): ImageStorage {
   if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return blobStorage;
-  // Files written to a host's own disk disappear, so only a local site uses it.
+  // Without DATABASE_URL, the database and photos share one folder: local, or on a Render disk.
   return process.env.DATABASE_URL ? databaseStorage : diskStorage;
 }

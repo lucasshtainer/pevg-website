@@ -24,27 +24,30 @@ Your local content and photos are kept in the `.data` folder. To start over with
 | --- | --- | --- |
 | `ADMIN_PASSWORD` | Always | The one shared password for `/admin`. |
 | `SESSION_SECRET` | Always | At least 32 random characters. Signs the login cookie. |
-| `DATABASE_URL` | Online | The Neon Postgres address. Leave it empty locally. |
+| `DATABASE_URL` | On Vercel | The Neon Postgres address. Leave it empty locally. |
 | `BLOB_READ_WRITE_TOKEN` | Optional | Access to Vercel Blob. When set, new photos are stored there; otherwise they are kept in the database. Some projects get `BLOB_STORE_ID` instead, which also works. |
+| `DATA_DIR` | Optional | The folder for the built-in database and photos when `DATABASE_URL` is empty. Defaults to `/var/data` on Render and `.data` elsewhere. |
 | `SITE_URL` | Optional | The public address, such as `https://example.org`. Used for the sitemap and link previews. Defaults to the Render or Vercel address. |
 
 Locally these live in `.env.local`, which Git ignores. Never commit real values. `.env.example` lists the names only.
 
-## Put it online with Render and Neon
+## Put it online with Render
 
-Text and photos are kept in a Neon database, because Render wipes a service's own files on every restart. Render's own Postgres does not work with this site.
+Text and photos are kept on a Render disk, which needs a paid Render plan. Without a disk, Render wipes a service's files on every restart, so the site refuses to start until one is attached.
 
-1. Create a free project at [neon.com](https://neon.com). Choose **Connect** and copy the connection string, which starts with `postgresql://`.
-2. In [Render](https://dashboard.render.com), choose **New > Web Service** and pick this repository. Render finds the `Dockerfile`; the language should say **Docker**.
+1. In [Render](https://dashboard.render.com), choose **New > Web Service** and pick this repository. The language should say **Docker**. Choose a paid plan.
+2. Add a disk with the mount path `/var/data`. 1 GB is plenty.
 3. Under **Environment**, add:
-   - `DATABASE_URL`: the Neon connection string.
    - `ADMIN_PASSWORD`: a long, unique password. Anyone on the internet can reach the login page, so do not use a short or common one.
    - `SESSION_SECRET`: the output of `openssl rand -hex 32`.
-4. Deploy. On every start, the site updates its tables and adds the placeholders once. It never overwrites edited content.
+   - `SITE_URL`: your own address, if you have one.
+4. Deploy. The site creates its tables and adds the placeholders once. It never overwrites edited content.
 5. Open the site, go to `/admin`, log in, and replace the placeholder text.
-6. To use your own address, add it under **Settings > Custom Domains** and set `SITE_URL` to it.
+6. To use your own address, add it under **Settings > Custom Domains**.
 
-If the deploy fails, its log says which setting is missing. On Render's free plan the site goes to sleep after 15 minutes without visitors, and the next visit takes about a minute to load. A paid plan avoids that.
+Leave `DATABASE_URL` empty. Keep the service at one instance, because the database on the disk can be opened only once. Deleting the disk deletes all content and photos.
+
+To use Render without a disk, set `DATABASE_URL` to a [Neon](https://neon.com) address instead. Text and photos are then kept there. Render's own Postgres does not work with this site. Content does not move between the two by itself.
 
 ## Or use Vercel, Neon and Blob
 

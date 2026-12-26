@@ -4,6 +4,7 @@ import { neon } from "@neondatabase/serverless";
 import type { BatchItem } from "drizzle-orm/batch";
 import { drizzle as drizzleNeon, type NeonHttpDatabase } from "drizzle-orm/neon-http";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
+import { assertLastingStorage, dataDir } from "../lib/data-dir";
 import * as schema from "./schema";
 
 /** Neon and PGlite share one schema and one query API, so the app only sees this type. */
@@ -34,7 +35,7 @@ async function openLocal(): Promise<Handle> {
     import("drizzle-orm/pglite/migrator"),
     import("./seed"),
   ]);
-  const dir = path.join(process.cwd(), ".data", "db");
+  const dir = path.join(dataDir(), "db");
   mkdirSync(dir, { recursive: true });
   const local: PgliteDatabase<typeof schema> = drizzle(new PGlite(dir), { schema });
   await migrate(local, { migrationsFolder: path.join(process.cwd(), "drizzle") });
@@ -53,9 +54,7 @@ async function openLocal(): Promise<Handle> {
 function open(): Promise<Handle> {
   if (!store.__pevgDb) {
     const url = process.env.DATABASE_URL;
-    if (!url && (process.env.VERCEL || process.env.RENDER)) {
-      throw new Error("DATABASE_URL is not set. Add the address of a Neon database to this host's environment variables.");
-    }
+    if (!url) assertLastingStorage();
     store.__pevgDb = url ? Promise.resolve(openNeon(url)) : openLocal();
     store.__pevgDb.catch(() => (store.__pevgDb = undefined));
   }

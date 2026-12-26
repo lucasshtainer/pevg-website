@@ -5,16 +5,15 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { migrate } from "drizzle-orm/neon-http/migrator";
 import * as schema from "../src/db/schema";
+import { assertLastingStorage, dataDir } from "../src/lib/data-dir";
 import { seed } from "../src/db/seed";
 
 async function main() {
   if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
   const url = process.env.DATABASE_URL;
   if (!url) {
-    if (process.env.VERCEL || process.env.RENDER) {
-      throw new Error("DATABASE_URL is not set. Add the address of a Neon database to this host's environment variables, then redeploy.");
-    }
-    console.log("DATABASE_URL is not set, so there is nothing to migrate. The local database updates itself.");
+    assertLastingStorage();
+    console.log(`Using the built-in database in ${dataDir()}. It updates itself when the site starts.`);
     return;
   }
   if (!/@[^/]*\.neon\./.test(url)) {

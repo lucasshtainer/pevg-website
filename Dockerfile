@@ -11,7 +11,6 @@ COPY . .
 RUN npm run build && npm prune --omit=dev && chown -R node:node .next
 
 ENV NODE_ENV=production
-USER node
 EXPOSE 3000
-# Updates the database tables, then starts the site on the PORT that Render sets.
-CMD ["npm", "run", "start:hosted"]
+# Checks the storage, then starts the site on the PORT that Render sets.
+CMD ["sh", "scripts/start-container.sh"]
