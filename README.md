@@ -33,7 +33,7 @@ Locally these live in `.env.local`, which Git ignores. Never commit real values.
 
 ## Put it online with Render
 
-Text and photos are kept on a Render disk, which needs a paid Render plan. Without a disk, Render wipes a service's files on every restart, so the site refuses to start until one is attached.
+Text and photos are kept on a Render disk, which needs a paid Render plan. Without a disk, Render wipes a service's files on every restart, so until one is attached, visitors only see a "being set up" notice.
 
 1. In [Render](https://dashboard.render.com), choose **New > Web Service** and pick this repository. The language should say **Docker**. Choose a paid plan.
 2. Add a disk with the mount path `/var/data`. 1 GB is plenty.

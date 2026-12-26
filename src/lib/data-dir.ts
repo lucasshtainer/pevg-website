@@ -6,6 +6,8 @@ export function dataDir(): string {
   return process.env.DATA_DIR || (process.env.RENDER ? "/var/data" : path.join(process.cwd(), ".data"));
 }
 
+export class NoDiskError extends Error {}
+
 /** Hosts wipe their own files on every restart, so an online site only starts with a real disk attached. */
 export function assertLastingStorage() {
   if (process.env.VERCEL) {
@@ -19,7 +21,7 @@ export function assertLastingStorage() {
     mounted = statSync(dir).dev !== statSync(path.dirname(dir)).dev;
   } catch {}
   if (!mounted) {
-    throw new Error(`No disk is attached at ${dir}. In Render, open this service, add a disk with the mount path ${dir}, then redeploy.`);
+    throw new NoDiskError(`No disk is attached at ${dir}. In Render, open this service, add a disk with the mount path ${dir}, then redeploy.`);
   }
   try {
     accessSync(dir, constants.R_OK | constants.W_OK);

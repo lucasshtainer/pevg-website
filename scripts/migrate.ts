@@ -5,7 +5,7 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { migrate } from "drizzle-orm/neon-http/migrator";
 import * as schema from "../src/db/schema";
-import { assertLastingStorage, dataDir } from "../src/lib/data-dir";
+import { assertLastingStorage, dataDir, NoDiskError } from "../src/lib/data-dir";
 import { seed } from "../src/db/seed";
 
 async function main() {
@@ -33,5 +33,6 @@ async function main() {
 
 main().catch((error) => {
   console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
+  // 3 tells start-container.sh to show the setup notice.
+  process.exit(error instanceof NoDiskError ? 3 : 1);
 });
