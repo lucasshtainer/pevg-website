@@ -13,7 +13,7 @@ export default async function Board() {
   const members = await getVisibleBoard();
   return (
     <>
-      <PageTop title="Board" />
+      <PageTop title="Board" view="rooftops" />
       <section className="wrap py-14 sm:py-20" aria-label="Board members">
         {members.length ? <BoardGrid members={members} bios /> : <p>The board will be listed here soon.</p>}
       </section>
