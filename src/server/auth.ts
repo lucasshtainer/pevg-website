@@ -31,6 +31,9 @@ export async function requireAdminPage() {
 }
 
 function visitor(request: Request): string {
+  // Render's traffic comes through Cloudflare, which always sets this header itself.
+  // X-Forwarded-For is not used there, because a visitor can put made-up addresses in it.
+  if (process.env.RENDER) return request.headers.get("cf-connecting-ip") ?? "unknown";
   // Vercel sets these headers itself. Anywhere else a visitor could fake them.
   if (!process.env.VERCEL) return "local";
   return request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";

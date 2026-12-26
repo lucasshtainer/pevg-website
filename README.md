@@ -24,13 +24,29 @@ Your local content and photos are kept in the `.data` folder. To start over with
 | --- | --- | --- |
 | `ADMIN_PASSWORD` | Always | The one shared password for `/admin`. |
 | `SESSION_SECRET` | Always | At least 32 random characters. Signs the login cookie. |
-| `DATABASE_URL` | On Vercel | The Neon Postgres address. Leave it empty locally. |
-| `BLOB_READ_WRITE_TOKEN` | On Vercel | Access to Vercel Blob, where photos are stored. Some projects get `BLOB_STORE_ID` instead, which also works. |
-| `SITE_URL` | Optional | The public address, such as `https://example.org`. Used for the sitemap and link previews. Defaults to the Vercel address. |
+| `DATABASE_URL` | Online | The Neon Postgres address. Leave it empty locally. |
+| `BLOB_READ_WRITE_TOKEN` | Optional | Access to Vercel Blob. When set, new photos are stored there; otherwise they are kept in the database. Some projects get `BLOB_STORE_ID` instead, which also works. |
+| `SITE_URL` | Optional | The public address, such as `https://example.org`. Used for the sitemap and link previews. Defaults to the Render or Vercel address. |
 
 Locally these live in `.env.local`, which Git ignores. Never commit real values. `.env.example` lists the names only.
 
-## Put it online with Vercel, Neon and Blob
+## Put it online with Render and Neon
+
+Text and photos are kept in a Neon database, because Render wipes a service's own files on every restart. Render's own Postgres does not work with this site.
+
+1. Create a free project at [neon.com](https://neon.com). Choose **Connect** and copy the connection string, which starts with `postgresql://`.
+2. In [Render](https://dashboard.render.com), choose **New > Web Service** and pick this repository. Render finds the `Dockerfile`; the language should say **Docker**.
+3. Under **Environment**, add:
+   - `DATABASE_URL`: the Neon connection string.
+   - `ADMIN_PASSWORD`: a long, unique password. Anyone on the internet can reach the login page, so do not use a short or common one.
+   - `SESSION_SECRET`: the output of `openssl rand -hex 32`.
+4. Deploy. On every start, the site updates its tables and adds the placeholders once. It never overwrites edited content.
+5. Open the site, go to `/admin`, log in, and replace the placeholder text.
+6. To use your own address, add it under **Settings > Custom Domains** and set `SITE_URL` to it.
+
+If the deploy fails, its log says which setting is missing. On Render's free plan the site goes to sleep after 15 minutes without visitors, and the next visit takes about a minute to load. A paid plan avoids that.
+
+## Or use Vercel, Neon and Blob
 
 1. Sign in at [vercel.com](https://vercel.com) with the GitHub account that can see this repository.
 2. Choose **Add New > Project**, import the repository, and keep the suggested settings. Before you deploy, open **Environment Variables** and add:
@@ -51,7 +67,7 @@ If the very first build is interrupted and later builds say a table "already exi
 
 ## Change the admin password
 
-1. In Vercel, open **Settings > Environment Variables** and edit `ADMIN_PASSWORD`. Locally, edit `.env.local`.
+1. In Render, open **Environment** (in Vercel, **Settings > Environment Variables**) and edit `ADMIN_PASSWORD`. Locally, edit `.env.local`.
 2. Redeploy, or restart the local site.
 
 This logs everyone out. After five wrong passwords, a visitor has to wait 15 minutes.

@@ -53,8 +53,8 @@ async function openLocal(): Promise<Handle> {
 function open(): Promise<Handle> {
   if (!store.__pevgDb) {
     const url = process.env.DATABASE_URL;
-    if (!url && process.env.VERCEL) {
-      throw new Error("DATABASE_URL is not set. Connect a Neon database in the Vercel project.");
+    if (!url && (process.env.VERCEL || process.env.RENDER)) {
+      throw new Error("DATABASE_URL is not set. Add the address of a Neon database to this host's environment variables.");
     }
     store.__pevgDb = url ? Promise.resolve(openNeon(url)) : openLocal();
     store.__pevgDb.catch(() => (store.__pevgDb = undefined));

@@ -68,6 +68,13 @@ export const settings = pgTable("settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Uploaded photos, used when no Blob store is connected. The data is base64 text. */
+export const images = pgTable("images", {
+  name: text("name").primaryKey(),
+  data: text("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Records which placeholder sets were added, so deleted placeholders never come back. */
 export const seedMarks = pgTable("seed_marks", {
   key: text("key").primaryKey(),

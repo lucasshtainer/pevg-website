@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { del, put } from "@vercel/blob";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { images } from "@/db/schema";
 
 /** The only thing the app knows about image storage. */
 export interface ImageStorage {
@@ -32,7 +35,7 @@ const blobStorage: ImageStorage = {
 };
 
 const folder = path.join(process.cwd(), ".data", "uploads");
-const LOCAL_NAME = /^[a-z0-9-]+\.(jpg|png|webp)$/;
+const NAME = /^[a-z0-9-]+\.(jpg|png|webp)$/;
 
 const diskStorage: ImageStorage = {
   async save(data, type) {
@@ -43,17 +46,32 @@ const diskStorage: ImageStorage = {
   },
   async remove(url) {
     const name = url.replace(/^\/uploads\//, "");
-    if (url.startsWith("/uploads/") && LOCAL_NAME.test(name)) await unlink(path.join(folder, name)).catch(() => {});
+    if (url.startsWith("/uploads/") && NAME.test(name)) await unlink(path.join(folder, name)).catch(() => {});
   },
 };
 
-export async function readLocalImage(name: string): Promise<Buffer | null> {
-  return LOCAL_NAME.test(name) ? readFile(path.join(folder, name)).catch(() => null) : null;
+/** For hosts without a Blob store, such as Render: their own disks are wiped on every restart. */
+const databaseStorage: ImageStorage = {
+  async save(data, type) {
+    const name = fileName(type);
+    await (await getDb()).insert(images).values({ name, data: data.toString("base64") });
+    return `/uploads/${name}`;
+  },
+  async remove(url) {
+    if (url.startsWith("/uploads/")) await (await getDb()).delete(images).where(eq(images.name, url.slice("/uploads/".length)));
+  },
+};
+
+/** Reads an image that this site serves itself, from /uploads. */
+export async function readImage(name: string): Promise<Buffer | null> {
+  if (!NAME.test(name)) return null;
+  if (!process.env.DATABASE_URL) return readFile(path.join(folder, name)).catch(() => null);
+  const [row] = await (await getDb()).select({ data: images.data }).from(images).where(eq(images.name, name));
+  return row ? Buffer.from(row.data, "base64") : null;
 }
 
 export function getStorage(): ImageStorage {
   if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return blobStorage;
-  // Files written to a Vercel function disappear, so refuse instead of losing photos.
-  if (process.env.VERCEL) throw new Error("No Blob store is connected. Connect one in the Vercel project.");
-  return diskStorage;
+  // Files written to a host's own disk disappear, so only a local site uses it.
+  return process.env.DATABASE_URL ? databaseStorage : diskStorage;
 }

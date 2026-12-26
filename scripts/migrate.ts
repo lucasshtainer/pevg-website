@@ -1,5 +1,5 @@
 // Creates or updates the production tables, then adds placeholders once.
-// Runs on every Vercel build and is safe to repeat.
+// Runs on every Vercel build and every Render start, and is safe to repeat.
 import { existsSync } from "node:fs";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -11,11 +11,14 @@ async function main() {
   if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
   const url = process.env.DATABASE_URL;
   if (!url) {
-    if (process.env.VERCEL) {
-      throw new Error("DATABASE_URL is not set. Connect a Neon database to this Vercel project, then redeploy.");
+    if (process.env.VERCEL || process.env.RENDER) {
+      throw new Error("DATABASE_URL is not set. Add the address of a Neon database to this host's environment variables, then redeploy.");
     }
     console.log("DATABASE_URL is not set, so there is nothing to migrate. The local database updates itself.");
     return;
+  }
+  if (!/@[^/]*\.neon\./.test(url)) {
+    throw new Error("DATABASE_URL is not a Neon address. This site needs a Neon database (neon.com); other Postgres hosts do not work.");
   }
   const db = drizzle(neon(url), { schema });
   await migrate(db, { migrationsFolder: "drizzle" });
