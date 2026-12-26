@@ -20,8 +20,8 @@ export default async function Home() {
     <>
       {home.openingEnabled && <Opening labels={home.cornerLabels} />}
 
-      <section className="flex flex-col overflow-hidden md:min-h-[calc(100svh-4.5rem)]">
-        <div className="wrap pt-10 pb-6 sm:pt-14">
+      <section className="overflow-hidden">
+        <div className="wrap pt-10 sm:pt-14">
           <div className="fit">
             <h1 id="headline" className="hero-part" style={{ "--fit": fit.wide.toFixed(3), "--fit-phone": fit.phone.toFixed(3) } as CSSProperties}>
               {fit.lines.map((line, i) => (
@@ -30,7 +30,7 @@ export default async function Home() {
             </h1>
           </div>
         </div>
-        <div className="hero-part mt-auto">
+        <div className="hero-part">
           <Skyline className="h-[19rem] sm:h-[24rem] md:h-[clamp(20rem,34vw,64svh)]" />
         </div>
       </section>

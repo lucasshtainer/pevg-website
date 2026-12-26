@@ -110,6 +110,7 @@ export function Opening({ labels }: { labels: string[] }) {
     let started = 0;
     let frame = 0;
     let lastWheel = 0;
+    let firstInput = 0;
     let timers: number[] = [];
     let targets: { headline: Spot[]; skyline: Spot[] } | null = null;
 
@@ -165,9 +166,9 @@ export function Opening({ labels }: { labels: string[] }) {
       g.scale(ratio, ratio);
 
       const phone = w < 640;
-      const budget = phone ? 3600 : 11000;
+      const budget = phone ? 5200 : 17000;
       const visible = (s: Spot) => s.y < h + 20;
-      const words = pick(targets.headline.filter(visible), Math.round(budget * 0.42));
+      const words = pick(targets.headline.filter(visible), Math.round(budget * 0.34));
       const lines = pick(targets.skyline.filter(visible), budget - words.length);
       const ends = [...words, ...lines].sort((a, b) => a.color - b.color);
 
@@ -177,9 +178,9 @@ export function Opening({ labels }: { labels: string[] }) {
       const starts = sample(boxW, size * 1.6, 2, (c) => {
         c.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
         c.textAlign = "center";
-        c.textBaseline = "middle";
         if ("letterSpacing" in c) c.letterSpacing = `${size * -0.04}px`;
-        c.fillText(label.textContent ?? "", boxW / 2, size * 0.8);
+        const m = c.measureText("P");
+        c.fillText(label.textContent ?? "", boxW / 2, size * 0.8 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
       });
       if (!starts.length || !ends.length) return;
 
@@ -200,7 +201,7 @@ export function Opening({ labels }: { labels: string[] }) {
           cy: (y + end.y) / 2 + (end.x - x) * bend * 0.6 + (Math.random() - 0.5) * 90,
           wait: Math.min(1, Math.abs(end.x - w / 2) / w) * 0.22 + Math.random() * 0.2,
           color: end.color,
-          r: end.color === 0 ? 1.9 : 1.4,
+          r: end.color === 0 ? 2 : 1.7,
         };
       });
 
@@ -237,11 +238,14 @@ export function Opening({ labels }: { labels: string[] }) {
         lastWheel = e.timeStamp;
         if (started && !fresh) return;
       }
-      if (!started) start();
-      else if (performance.now() - started > 120) finish();
+      // A tap sends pointerdown and touchstart together. Comparing the events' own
+      // times treats them as one, even when a slow phone handles them far apart.
+      if (!started) {
+        firstInput = e.timeStamp;
+        start();
+      } else if (e.timeStamp - firstInput > 150) finish();
     };
     const types = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-    // A tap sends touchstart and pointerdown together; the 120 ms gap above treats them as one.
     types.forEach((t) => window.addEventListener(t, onInput, { passive: true }));
     window.addEventListener("resize", onResize);
     function stopListening() {

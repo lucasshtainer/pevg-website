@@ -8,7 +8,7 @@ export function Footer({ contact }: { contact: Content["contact"] }) {
   const social = [["Instagram", contact.instagram], ["LinkedIn", contact.linkedin]].filter(([, url]) => url);
   const link = "ink-link !text-columbia py-1.5";
   return (
-    <footer className="on-navy bg-navy text-columbia">
+    <footer className="on-navy border-t border-columbia/30 bg-navy text-columbia">
       <div className="wrap pt-14 pb-10 sm:pt-20">
         <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr]">
           <div>
@@ -31,7 +31,7 @@ export function Footer({ contact }: { contact: Content["contact"] }) {
             </ul>
           )}
         </div>
-        {contact.disclaimer && <p className="mt-14 max-w-[46rem] border-t border-columbia/30 pt-6 text-[0.9375rem] leading-relaxed break-words whitespace-pre-line">{contact.disclaimer}</p>}
+        {contact.disclaimer && <div className="mt-14 border-t border-columbia/30 pt-6"><p className="max-w-[46rem] text-[0.9375rem] leading-relaxed break-words whitespace-pre-line">{contact.disclaimer}</p></div>}
       </div>
     </footer>
   );

@@ -10,7 +10,7 @@ const clip = (text: string, max = 260) => (text.length > max ? `${text.slice(0, 
 export function SpeakerCard({ speaker }: { speaker: Speaker }) {
   return (
     <article className="person grid w-full grid-cols-[minmax(7rem,2fr)_3fr] border border-navy/25 bg-white">
-      <Portrait name={speaker.name} src={speaker.photoUrl} sizes="(min-width: 1024px) 18rem, 40vw" className="h-full" />
+      <Portrait name={speaker.name} src={speaker.photoUrl} sizes="(min-width: 1024px) 18rem, 40vw" className={speaker.photoUrl ? "h-full" : "h-full !bg-navy !text-columbia"} />
       <div className="flex min-w-0 flex-col p-5 sm:p-8">
         <h3 className="title-md break-words">{speaker.name}</h3>
         {role(speaker) && <p className="mt-1 break-words text-muted">{role(speaker)}</p>}

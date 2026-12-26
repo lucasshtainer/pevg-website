@@ -57,8 +57,8 @@ export function Prose({ text, className = "" }: { text: string; className?: stri
 export function PageTop({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="relative overflow-hidden bg-columbia">
-      <Towers className="absolute right-0 bottom-0 h-3/5 w-full max-w-4xl sm:h-full" />
-      <div className="wrap relative flex min-h-[15rem] flex-col justify-end py-8 sm:min-h-[21rem] sm:py-12">
+      <Towers className="absolute right-0 bottom-0 h-[42%] w-full max-w-4xl sm:h-full" />
+      <div className="wrap relative flex min-h-[15rem] flex-col justify-start py-8 sm:justify-end sm:min-h-[21rem] sm:py-12">
         <h1 className="max-w-3xl font-sans text-[clamp(2.75rem,1.6rem+4.6vw,5.5rem)] leading-[0.98] font-medium tracking-[-0.04em] break-words text-navy">{title}</h1>
         {children}
       </div>

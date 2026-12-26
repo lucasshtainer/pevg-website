@@ -10,15 +10,18 @@ export function BoardGrid({ members, bios = false }: { members: BoardMember[]; b
       {members.map((m) => (
         <li key={m.id} className="person min-w-0" data-reveal>
           <Portrait name={m.name} src={m.photoUrl} sizes="(min-width: 768px) 30vw, 48vw" focusable={!m.linkedin} />
-          <Name className="mt-4 font-sans text-lg leading-snug font-medium tracking-[-0.01em] break-words text-navy sm:text-xl">{m.name}</Name>
+          <Name className="mt-4 font-sans text-lg leading-snug font-medium tracking-[-0.01em] break-words text-navy sm:text-xl">
+            {m.linkedin ? (
+              <a href={m.linkedin} target="_blank" rel="noopener noreferrer" className="ink-link is-lined !text-navy hover:!text-mid">
+                {m.name}<span className="sr-only"> on LinkedIn</span><NewTab />
+              </a>
+            ) : (
+              m.name
+            )}
+          </Name>
           <p className="font-sans break-words">{m.position}</p>
           {(m.school || m.classYear) && <p className="font-sans break-words text-muted">{[m.school, m.classYear].filter(Boolean).join(" ")}</p>}
           {bios && m.bio && <p className="mt-3 text-base break-words whitespace-pre-line">{m.bio}</p>}
-          {m.linkedin && (
-            <a href={m.linkedin} target="_blank" rel="noopener noreferrer" className="ink-link mt-2 py-1">
-              LinkedIn<span className="sr-only"> profile of {m.name}</span><NewTab />
-            </a>
-          )}
         </li>
       ))}
     </ul>
