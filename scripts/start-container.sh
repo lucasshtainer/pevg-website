@@ -15,5 +15,6 @@ node --import tsx scripts/migrate.ts
 status=$?
 if [ "$status" = 3 ]; then exec node scripts/setup-notice.mjs; fi
 if [ "$status" != 0 ]; then exit "$status"; fi
+node --import tsx scripts/disk-db.ts || exit 1
 # exec, and no npm in between, so the host's stop signal reaches the site.
 exec node node_modules/next/dist/bin/next start

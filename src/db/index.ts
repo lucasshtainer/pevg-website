@@ -29,15 +29,15 @@ function openNeon(url: string): Handle {
 }
 
 async function openLocal(): Promise<Handle> {
-  const [{ PGlite }, { drizzle }, { migrate }, { seed }] = await Promise.all([
-    import("@electric-sql/pglite"),
+  const [{ openPGlite }, { drizzle }, { migrate }, { seed }] = await Promise.all([
+    import("./pglite"),
     import("drizzle-orm/pglite"),
     import("drizzle-orm/pglite/migrator"),
     import("./seed"),
   ]);
   const dir = path.join(dataDir(), "db");
   mkdirSync(dir, { recursive: true });
-  const local: PgliteDatabase<typeof schema> = drizzle(new PGlite(dir), { schema });
+  const local: PgliteDatabase<typeof schema> = drizzle(openPGlite(dir), { schema });
   await migrate(local, { migrationsFolder: path.join(process.cwd(), "drizzle") });
   const db = local as unknown as Db;
   const handle: Handle = {

@@ -15,6 +15,7 @@ npm-debug.log*
 
 # local database and local image uploads
 .data/
+db-template/
 
 .vercel
 .claude/
