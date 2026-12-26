@@ -1,22 +1,25 @@
 import type { Content } from "@/lib/content";
+import { Lines } from "./lines";
 import { Button } from "./ui";
+import { Words } from "./words";
 
 export function RecruitingBanner({ recruiting }: { recruiting: Content["recruiting"] }) {
   const canApply = recruiting.open && recruiting.applyUrl;
   return (
-    <section className="on-navy bg-navy">
-      <div className="wrap flex flex-col gap-8 py-16 sm:py-24 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="font-sans text-[clamp(2.25rem,1.4rem+3.4vw,4.5rem)] leading-none font-medium tracking-[-0.04em] text-white">
-            {recruiting.open ? "Recruiting is open" : "Recruiting is closed for now"}
-          </h2>
-          <p className="mt-4 max-w-[36rem] text-lg text-columbia">
+    <section className="on-navy relative isolate overflow-hidden bg-mid" data-reveal>
+      <Lines className="-z-10" />
+      <div className="wrap flex min-h-[36rem] flex-col py-16 sm:min-h-[40rem] sm:py-24">
+        <h2 className="max-w-[11ch] font-sans text-[clamp(3rem,1.6rem+6vw,7.5rem)] leading-[0.94] font-medium tracking-[-0.045em] text-white">
+          <Words text={recruiting.open ? "Recruiting is open" : "Recruiting is closed for now"} />
+        </h2>
+        <div className="fade">
+          <p className="mt-6 max-w-[27rem] text-lg text-white">
             {recruiting.open ? "See the timeline and what we ask of members, then apply." : "See how it works, so you are ready when it opens."}
           </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-4">
-          {canApply && <Button href={recruiting.applyUrl} tone="white">Apply</Button>}
-          <Button href="/recruiting" tone="white">How recruiting works</Button>
+          <div className="mt-8 flex flex-wrap gap-4">
+            {canApply && <Button href={recruiting.applyUrl} tone="white">Apply</Button>}
+            <Button href="/recruiting" tone={canApply ? "navy" : "white"}>How recruiting works</Button>
+          </div>
         </div>
       </div>
     </section>

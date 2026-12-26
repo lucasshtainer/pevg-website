@@ -5,6 +5,7 @@ import { EventArt } from "@/components/public/event-card";
 import { Portrait } from "@/components/public/portrait";
 import { role } from "@/components/public/speaker-card";
 import { Button, Prose, TextLink } from "@/components/public/ui";
+import { Words } from "@/components/public/words";
 import { isPast, longDate, timeRange } from "@/lib/time";
 import { getPublicEvents } from "@/server/data";
 
@@ -31,12 +32,12 @@ export default async function EventPage(props: Props) {
   if (!event) notFound();
   const past = isPast(event);
   return (
-    <article className="wrap py-10 sm:py-14">
+    <article className="wrap pt-8 pb-16 sm:pt-12 sm:pb-28">
       <p><TextLink href="/events">All events</TextLink></p>
-      <h1 className="mt-6 mb-10 max-w-[18ch] font-sans text-[clamp(2.5rem,1.5rem+4vw,5rem)] leading-none font-medium tracking-[-0.04em] text-balance break-words text-navy">{event.title}</h1>
-      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[3fr_2fr]">
+      <h1 className="mt-6 mb-10 max-w-[18ch] font-sans text-[clamp(2.75rem,1.5rem+4.6vw,6rem)] leading-none font-medium tracking-[-0.045em] text-balance wrap-anywhere text-navy"><Words text={event.title} load /></h1>
+      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[3fr_2fr] lg:grid-rows-[auto_1fr]">
         <EventArt event={event} sizes="(min-width: 1024px) 55vw, 95vw" className="w-full self-start" />
-        <div className="border-t border-navy pt-6">
+        <div className="min-w-0 self-start border-t border-navy pt-6 lg:sticky lg:top-24 lg:row-span-2">
           <dl className="space-y-5">
             <div>
               <dt className="font-sans font-medium text-navy">When</dt>
@@ -45,31 +46,31 @@ export default async function EventPage(props: Props) {
             {event.location && (
               <div>
                 <dt className="font-sans font-medium text-navy">Where</dt>
-                <dd className="break-words">{event.location}</dd>
+                <dd className="wrap-anywhere">{event.location}</dd>
               </div>
             )}
           </dl>
           {past ? <p className="mt-7 text-muted">This event has ended.</p> : event.rsvpUrl && <p className="mt-7"><Button href={event.rsvpUrl}>RSVP</Button></p>}
+          {event.speakers.length > 0 && (
+            <section className="mt-10">
+              <h2 className="title-md mb-2">{event.speakers.length === 1 ? "Speaker" : "Speakers"}</h2>
+              <ul>
+                {event.speakers.map((s) => (
+                  <li key={s.id}>
+                    <Link href={`/speakers#s-${s.id}`} className="person group grid grid-cols-[4.5rem_1fr] items-center gap-4 border-t border-line py-4">
+                      <Portrait name={s.name} src={s.photoUrl} sizes="72px" className="!text-2xl" />
+                      <span className="min-w-0">
+                        <span className="ink-link wrap-anywhere">{s.name}</span>
+                        <span className="block wrap-anywhere text-muted">{role(s)}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-        {event.description && <Prose text={event.description} className="text-lg" />}
-        {event.speakers.length > 0 && (
-          <section className="lg:col-start-2">
-            <h2 className="title-md mb-2">{event.speakers.length === 1 ? "Speaker" : "Speakers"}</h2>
-            <ul>
-              {event.speakers.map((s) => (
-                <li key={s.id}>
-                  <Link href={`/speakers#s-${s.id}`} className="person group grid grid-cols-[4.5rem_1fr] items-center gap-4 border-t border-line py-4">
-                    <Portrait name={s.name} src={s.photoUrl} sizes="72px" className="!text-2xl" />
-                    <span className="min-w-0">
-                      <span className="ink-link break-words">{s.name}</span>
-                      <span className="block break-words text-muted">{role(s)}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {event.description && <Prose text={event.description} className="text-lg lg:col-start-1" />}
       </div>
     </article>
   );

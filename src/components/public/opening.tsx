@@ -16,13 +16,18 @@ const END = 2050;
 const GIVE_UP = 3000;
 const MARK_SCALE = 2.4;
 
+/** Set while the effect restarts, so a restart in development does not count as leaving. */
+let leaving = 0;
+
 type Point = { x: number; y: number };
 type Spot = Point & { color: number };
+
+type Ink = Point & { r: number; b: number };
 
 const color = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
 
 /** Draws something offscreen and returns points where there is ink. */
-function sample(w: number, h: number, step: number, draw: (g: CanvasRenderingContext2D) => void): (Point & { r: number; b: number })[] {
+function sample(w: number, h: number, step: number, draw: (g: CanvasRenderingContext2D) => void): Ink[] {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(w));
   canvas.height = Math.max(1, Math.round(h));
@@ -78,23 +83,34 @@ function headlineSpots(): Spot[] {
   }).map((p) => ({ x: p.x + box.left - pad, y: p.y + box.top - pad, color: 0 }));
 }
 
+/** Every layer of the drawing as a picture, in order. Moving figures are left out: they appear on landing. */
 async function skylineSpots(): Promise<Spot[]> {
-  const svg = document.getElementById("skyline");
-  if (!svg) return [];
-  const box = svg.getBoundingClientRect();
-  const copy = svg.cloneNode(true) as SVGElement;
-  copy.querySelectorAll(".walker").forEach((el) => el.remove());
-  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  copy.setAttribute("width", String(box.width));
-  copy.setAttribute("height", String(box.height));
-  const text = new XMLSerializer().serializeToString(copy).replace(/var\(--color-([a-z]+)\)/g, (_, name) => color(name));
-  const image = new Image();
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
-  await image.decode();
-  return sample(box.width, box.height, 2, (g) => g.drawImage(image, 0, 0, box.width, box.height)).map((p) => ({
+  const area = document.getElementById("skyline");
+  if (!area) return [];
+  const box = area.getBoundingClientRect();
+  const style = getComputedStyle(area);
+  const layers = await Promise.all(
+    [...area.querySelectorAll<SVGElement>(".layer:not(.is-life)")].map(async (svg) => {
+      const at = svg.getBoundingClientRect();
+      const copy = svg.cloneNode(true) as SVGElement;
+      copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      copy.setAttribute("width", String(at.width));
+      copy.setAttribute("height", String(at.height));
+      copy.querySelectorAll(".lights-far").forEach((el) => el.remove());
+      const text = new XMLSerializer().serializeToString(copy).replace(/var\((--[a-z-]+)\)/g, (_, name) => style.getPropertyValue(name).trim());
+      const image = new Image();
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+      await image.decode();
+      return { image, at };
+    }),
+  );
+  return sample(box.width, box.height, 2, (g) => {
+    for (const { image, at } of layers) g.drawImage(image, at.left - box.left, at.top - box.top, at.width, at.height);
+  }).map((p) => ({
     x: p.x + box.left,
     y: p.y + box.top,
-    color: p.r > 130 ? 2 : 1,
+    // Thin lines blend with the paper, so tell the inks apart by hue, not darkness.
+    color: p.r > 130 ? 2 : 255 - p.b > (255 - p.r) * 0.66 ? 0 : 1,
   }));
 }
 
@@ -104,6 +120,7 @@ export function Opening({ labels }: { labels: string[] }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    clearTimeout(leaving);
     if (!root.classList.contains("opening")) return;
     window.__pevgOpening = true;
 
@@ -256,6 +273,8 @@ export function Opening({ labels }: { labels: string[] }) {
       stopListening();
       cancelAnimationFrame(frame);
       timers.forEach(clearTimeout);
+      // Going Back during the opening must hand the next page its scrolling at once.
+      leaving = window.setTimeout(() => root.classList.remove("opening", "opening-run", "opening-land"));
     };
   }, []);
 
