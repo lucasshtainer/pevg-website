@@ -90,5 +90,5 @@ export default async function Home() {
 
 export async function generateMetadata() {
   const { home } = await getContent();
-  return { alternates: { canonical: "/" }, openGraph: { title: `PEVG: ${home.headline}`, url: "/" } };
+  return { alternates: { canonical: "/" }, openGraph: { title: `PEVG: ${home.headline}`, url: "/", images: ["/opengraph-image.png"] } };
 }

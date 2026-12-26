@@ -14,6 +14,7 @@ export function Arrow({ className = "", back = false }: { className?: string; ba
 const styles = {
   navy: "bg-navy text-white [--fill:var(--color-mid)]",
   white: "bg-white text-navy [--fill:var(--color-columbia)]",
+  mid: "bg-mid text-white [--fill:var(--color-white)] hover:text-navy focus-visible:text-navy",
 };
 
 /** On hover the color wipes across from the left and the arrow leaves as a new one arrives. */

@@ -23,7 +23,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: event.title,
     description,
     alternates: { canonical: `/events/${event.slug}` },
-    openGraph: { title: event.title, description, ...(event.imageUrl ? { images: [event.imageUrl] } : {}) },
+    openGraph: { title: event.title, description, images: [event.imageUrl || "/opengraph-image.png"] },
   };
 }
 

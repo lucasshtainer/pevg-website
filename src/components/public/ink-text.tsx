@@ -17,9 +17,10 @@ export function InkText({ text, className = "" }: { text: string; className?: st
       const screen = window.innerHeight;
       // Starts as the block enters and is finished while it is still in the upper half.
       const p = (screen * 0.92 - box.top) / (screen * 0.42 + box.height);
+      // The palest step still passes AA contrast.
       words.forEach((word, i) => {
         const k = Math.min(1, Math.max(0, p * (words.length + 8) - i) / 8);
-        const next = (0.5 + k * 0.5).toFixed(2);
+        const next = (0.64 + k * 0.36).toFixed(2);
         if (next !== last[i]) word.style.opacity = last[i] = next;
       });
     };
