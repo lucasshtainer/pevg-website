@@ -37,6 +37,26 @@ export async function storeImage(url: string): Promise<string> {
   return (await api<{ url: string }>("upload", "POST", blob)).url;
 }
 
+/** Stores every new picture found anywhere in a form. "stored" remembers finished ones, so a retry does not upload twice. */
+export async function storeImages<T>(value: T, stored: Map<string, string>): Promise<T> {
+  if (typeof value === "string") {
+    if (!value.startsWith("blob:")) return value;
+    if (!stored.has(value)) stored.set(value, await storeImage(value));
+    return stored.get(value) as T;
+  }
+  if (Array.isArray(value)) {
+    const next = [];
+    for (const item of value) next.push(await storeImages(item, stored));
+    return next as T;
+  }
+  if (value && typeof value === "object") {
+    const next: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) next[key] = await storeImages(item, stored);
+    return next as T;
+  }
+  return value;
+}
+
 export const newId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 /** crypto.randomUUID is missing when the site is opened over plain http, such as from a phone on the same network. */

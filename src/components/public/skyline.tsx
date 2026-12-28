@@ -6,9 +6,9 @@ import { SkylineLife } from "./skyline-life";
 // water tanks, and a made-up neoclassical campus. It is generated once from a
 // fixed seed, so it is identical on the server and in every browser.
 //
-// It is stacked in layers (sky, far, middle, front, life) so they can drift apart
-// a little. Colors come from the --paper, --far, --near, --edge and --lit variables
-// in globals.css: day in the hero, night in the magnifying glass and the footer.
+// It is stacked in layers (sky, far, skyscrapers, middle, front, life) so they can drift apart
+// a little. Colors come from the --paper, --far, --tower, --near, --edge and --lit variables
+// in globals.css: day in the hero, night in the footer.
 
 export const VIEW = { w: 1600, h: 540 };
 const GROUND = 440;
@@ -42,7 +42,7 @@ function brick(x: number, y: number, w: number, h: number, seed: number) {
   return d;
 }
 
-type Piece = { x: number; w: number; body: string; detail: string; tone: "far" | "near" | "campus"; lights?: string };
+type Piece = { x: number; w: number; body: string; detail: string; tone: "far" | "tower" | "near" | "campus"; lights?: string };
 
 function farTowers(): Piece[] {
   const r = random(116);
@@ -81,6 +81,92 @@ function farTowers(): Piece[] {
     x += w * (0.75 + r() * 0.5);
   }
   return pieces;
+}
+
+/** Tall, recognizable shapes that stand clear of the rooftops. Loosely Manhattan, not exact buildings. */
+function skyscrapers(): Piece[] {
+  const base = FAR_BASE;
+  /** A plain shaft: outline, shaded right side, and rows of floors on the lit side. */
+  const shaft = (cx: number, w: number, top: number, bottom: number) => ({
+    body: box(cx - w / 2, top, w, bottom - top),
+    detail: hatch(cx + w * 0.16, top, w * 0.34, bottom - top, 2.8) + hatch(cx - w / 2, top, w * 0.66, bottom - top, 5.5, true) + seg(cx + w * 0.16, top, cx + w * 0.16, bottom),
+  });
+  const join = (parts: { body: string; detail: string }[], cx: number, w: number, extra = ""): Piece => ({
+    x: cx - w / 2,
+    w,
+    tone: "tower",
+    body: parts.map((p) => p.body).join(""),
+    detail: parts.map((p) => p.detail).join("") + extra,
+  });
+
+  /** Setbacks that step up to a mast. */
+  const stepped = (cx: number, w: number, top: number) =>
+    join(
+      [shaft(cx, w, top + 128, base), shaft(cx, w * 0.78, top + 62, top + 128), shaft(cx, w * 0.56, top + 26, top + 62), shaft(cx, w * 0.3, top + 8, top + 26), shaft(cx, w * 0.14, top - 8, top + 8)],
+      cx,
+      w,
+      seg(cx, top - 8, cx, top - 52) + seg(cx - 2, top - 20, cx + 2, top - 20) + seg(cx - w * 0.12, top + 62, cx - w * 0.12, base),
+    );
+
+  /** A crown of stacked arches and a needle. */
+  const crowned = (cx: number, w: number, top: number) => {
+    const half = w * 0.36;
+    const foot = top + 70;
+    let arches = "";
+    for (let i = 0; i < 5; i++) {
+      const h = half * (1 - i * 0.17);
+      const y = foot - i * 11;
+      arches += `M${n(cx - h)} ${n(y)}Q${n(cx - h * 0.9)} ${n(y - 26 + i * 2)} ${n(cx)} ${n(y - 34 + i * 2)}Q${n(cx + h * 0.9)} ${n(y - 26 + i * 2)} ${n(cx + h)} ${n(y)}`;
+      for (let k = -1; k <= 1; k++) arches += `M${n(cx + k * h * 0.5 - 2)} ${n(y - 8)}l2 -5l2 5z`;
+    }
+    const crown = { body: `M${n(cx - half)} ${n(foot)}Q${n(cx - half * 0.7)} ${n(top + 20)} ${n(cx)} ${n(top - 12)}Q${n(cx + half * 0.7)} ${n(top + 20)} ${n(cx + half)} ${n(foot)}z`, detail: arches };
+    return join([shaft(cx, w, top + 160, base), shaft(cx, half * 2, foot, top + 160), crown], cx, w, seg(cx, top - 12, cx, top - 66));
+  };
+
+  /** A glass tower whose corners fold into long triangles. */
+  const folded = (cx: number, w: number, top: number) => {
+    const a = w / 2;
+    const b = w * 0.33;
+    let floors = "";
+    for (let y = top + 7; y < base; y += 6) {
+      const k = (y - top) / (base - top);
+      floors += seg(cx - b * k, y, cx + b * k, y);
+    }
+    return join(
+      [{ body: `M${n(cx - a)} ${base}L${n(cx - b)} ${n(top)}H${n(cx + b)}L${n(cx + a)} ${base}z`, detail: `M${n(cx - b)} ${base}L${n(cx)} ${n(top)}L${n(cx + b)} ${base}` + floors }],
+      cx,
+      w,
+      hatch(cx + b, top + 90, a - b, base - top - 90, 2.6) + box(cx - b * 0.5, top - 5, b, 5) + seg(cx, top - 5, cx, top - 58) + seg(cx - 3, top - 24, cx + 3, top - 24),
+    );
+  };
+
+  /** A roof cut at an angle. */
+  const slanted = (cx: number, w: number, top: number) => {
+    const l = cx - w / 2;
+    const main = shaft(cx, w, top + w * 0.7, base);
+    return join([{ body: `M${n(l)} ${base}V${n(top)}L${n(l + w)} ${n(top + w * 0.7)}V${base}z`, detail: main.detail + hatch(l, top + 12, w * 0.2, w * 0.6, 4, true) }], cx, w);
+  };
+
+  /** Very tall and very thin, with a grid of square windows. */
+  const slender = (cx: number, w: number, top: number) => {
+    let grid = "";
+    for (let y = top + 6; y < base - 8; y += 9.5) for (let i = 0; i < 3; i++) grid += box(cx - w / 2 + 2.6 + i * ((w - 3) / 3), y, (w - 9) / 3, 6);
+    return join([{ body: box(cx - w / 2, top, w, base - top), detail: grid }], cx, w);
+  };
+
+  return [
+    slender(188, 24, 104),
+    folded(292, 62, 118),
+    slanted(392, 54, 176),
+    stepped(486, 84, 84),
+    slender(577, 23, 96),
+    slanted(1022, 48, 168),
+    crowned(1096, 70, 96),
+    slender(1163, 25, 62),
+    folded(1262, 70, 92),
+    stepped(1400, 72, 142),
+    slender(1492, 24, 122),
+  ];
 }
 
 function waterTank(x: number, y: number, s: number) {
@@ -332,14 +418,8 @@ const clouds = [
   [1420, 70, 1.1, 33],
 ].map(([x, y, s, seed]) => cloud(x!, y!, s!, seed!)).join("");
 
-const stars = (() => {
-  const r = random(40);
-  let d = "";
-  for (let i = 0; i < 90; i++) d += box(r() * VIEW.w, r() * 230, 1.6, 1.6);
-  return d;
-})();
-
 const far = farTowers();
+const towers = skyscrapers();
 const near = [...rooftops(-60, 372, 7), ...rooftops(1232, 1660, 23)];
 const halls = [hall(392, 216), hall(992, 222)];
 const dome = library(800);
@@ -424,17 +504,50 @@ function Person({ a, b, at, t, s, look }: Walker) {
   );
 }
 
-const LINE = "non-scaling-stroke";
-const widths = { far: 1, near: 0.75, campus: 0.85 };
+type FlockShape = { y: number; s: number; t: number; at: number; x: number; birds: [number, number][]; back?: boolean; extra?: boolean };
+/** A V of birds, uneven like a real one. */
+const vee = (count: number): [number, number][] =>
+  Array.from({ length: count }, (_, i) => {
+    const row = Math.ceil(i / 2);
+    return [-row * 15 + (i % 3) * 2, (i % 2 ? -1 : 1) * row * 7.5 + ((i * 5) % 4)];
+  });
+// "at" is how far along its way a flock starts, so the sky is never empty.
+const flocks: FlockShape[] = [
+  { y: 0, s: 1.35, t: 46, at: 0.4, x: 1080, birds: [[0, 0], [15, 7], [29, 3], [-14, 9], [44, 13]] },
+  { y: -34, s: 1.1, t: 64, at: 0.68, x: 560, birds: vee(11) },
+  { y: 40, s: 0.85, t: 74, at: 0.16, x: 930, birds: [[0, 0], [17, -6], [31, 5], [52, -2], [-19, 8], [8, 15]], back: true },
+  { y: -22, s: 1.5, t: 38, at: 0.86, x: 300, birds: [[0, 0], [22, 9], [-20, 12]] },
+  { y: -40, s: 0.8, t: 88, at: 0.27, x: 1330, birds: vee(9), extra: true },
+  { y: 14, s: 1.2, t: 52, at: 0.74, x: 520, birds: [[0, 0], [19, 6], [40, -3]], back: true, extra: true },
+];
 
-const heroDelay = (p: Piece) => (p.tone === "far" ? 0 : p.tone === "near" ? 250 : 500) + Math.max(0, p.x) * 0.35;
+function Flock({ y, s, t, at, x, birds, back, extra }: FlockShape) {
+  return (
+    <g transform={`translate(${back ? VIEW.w : 0} ${y})${back ? " scale(-1 1)" : ""}`}>
+      <g className={`flock ${extra ? "is-extra" : ""}`} style={{ "--t": `${t}s`, "--d": `${n(-t * at)}s`, "--x": `${x}px` } as CSSProperties}>
+        <g transform={`scale(${s})`}>
+          {birds.map(([bx, by], i) => (
+            <path key={i} className="bird" d={`M${bx - 5} ${by - 2}q3 -2.4 5 2q2 -4.4 5 -2`} fill="none" stroke="var(--near)" strokeWidth="1.2" strokeLinecap="round" vectorEffect={LINE} style={{ animationDelay: `${n(i * -0.37)}s`, animationDuration: `${n(0.42 + ((i * 3) % 5) * 0.05)}s` }} />
+          ))}
+        </g>
+      </g>
+    </g>
+  );
+}
+
+const LINE = "non-scaling-stroke";
+const widths = { far: 1, tower: 0.8, near: 0.75, campus: 0.85 };
+
+const inks = { far: "var(--far)", tower: "var(--tower)", near: "var(--near)", campus: "var(--near)" };
+
+const heroDelay = (p: Piece) => (p.tone === "far" ? 0 : p.tone === "tower" ? 120 : p.tone === "near" ? 250 : 500) + Math.max(0, p.x) * 0.35;
 
 function Drawn({ pieces, delay = heroDelay }: { pieces: Piece[]; delay?: (p: Piece) => number }) {
   return pieces.map((p, i) => (
     <g key={i} className="rise" style={{ animationDelay: `${Math.round(delay(p))}ms` }}>
-      <path d={p.body} fill="var(--paper)" stroke={p.tone === "far" ? "var(--far)" : p.tone === "campus" ? "var(--edge)" : "var(--near)"} strokeWidth={widths[p.tone] * 1.4} strokeLinejoin="round" vectorEffect={LINE} />
+      <path d={p.body} fill="var(--paper)" stroke={p.tone === "campus" ? "var(--edge)" : inks[p.tone]} strokeWidth={widths[p.tone] * 1.4} strokeLinejoin="round" vectorEffect={LINE} />
       {p.lights && <path d={p.lights} fill="var(--lit)" className={`lights lights-${i % 4} ${p.tone === "far" ? "lights-far" : ""}`} />}
-      <path d={p.detail} fill="none" stroke={p.tone === "far" ? "var(--far)" : "var(--near)"} strokeWidth={widths[p.tone]} opacity={p.tone === "near" ? 0.7 : undefined} vectorEffect={LINE} />
+      <path d={p.detail} fill="none" stroke={inks[p.tone]} strokeWidth={widths[p.tone]} opacity={p.tone === "near" || p.tone === "tower" ? 0.7 : undefined} vectorEffect={LINE} />
     </g>
   ));
 }
@@ -456,22 +569,25 @@ export function Skyline({ className = "" }: { className?: string }) {
       id="skyline"
       className={`skyline relative overflow-hidden ${className}`}
       role="img"
-      aria-label="Line drawing of students walking across a campus with a domed library, in front of Manhattan rooftops and towers"
+      aria-label="Line drawing of students walking across a campus with a domed library, in front of Manhattan rooftops and skyscrapers, with birds overhead"
     >
       {/* Each layer is its own picture, so moving one never redraws the others. */}
       <svg {...sheet} className="layer" data-depth="1.5">
-        <g id="sk-sky" className="sweep">
+        <g className="sweep">
           <path d={clouds} fill="none" stroke="var(--far)" strokeWidth="0.9" vectorEffect={LINE} />
         </g>
       </svg>
       <svg {...sheet} className="layer" data-depth="3">
-        <g id="sk-far"><Drawn pieces={far} /></g>
+        <Drawn pieces={far} />
+      </svg>
+      <svg {...sheet} className="layer" data-depth="4.5">
+        <Drawn pieces={towers} />
       </svg>
       <svg {...sheet} className="layer" data-depth="7">
-        <g id="sk-middle"><Drawn pieces={middle} /></g>
+        <Drawn pieces={middle} />
       </svg>
       <svg {...sheet} className="layer" data-depth="13">
-        <g id="sk-front">
+        <g>
           <path d={`M-60 ${GROUND}H1660V560H-60z`} fill="var(--paper)" />
           <path className="sweep" d={`M-60 ${GROUND}H1660${cross}`} fill="none" stroke="var(--near)" strokeWidth="1" vectorEffect={LINE} />
           <path className="sweep" d={walk + lawn + shade} fill="none" stroke="var(--far)" strokeWidth="1.1" vectorEffect={LINE} />
@@ -480,11 +596,9 @@ export function Skyline({ className = "" }: { className?: string }) {
         </g>
       </svg>
       <svg {...sheet} className="layer is-life" data-depth="13">
-        <g className="flock">
-          {[[0, 0], [15, 7], [29, 3], [-14, 9], [44, 13]].map(([x, y], i) => (
-            <path key={i} className="bird" d={`M${x! - 5} ${y! - 2}q3 -2.4 5 2q2 -4.4 5 -2`} fill="none" stroke="var(--near)" strokeWidth="1.2" strokeLinecap="round" vectorEffect={LINE} style={{ animationDelay: `${i * -0.37}s` }} />
-          ))}
-        </g>
+        {flocks.map((f, i) => (
+          <Flock key={i} {...f} />
+        ))}
         {walkers.map((w, i) => (
           <Person key={i} {...w} />
         ))}
@@ -496,7 +610,7 @@ export function Skyline({ className = "" }: { className?: string }) {
           </g>
         </g>
       </svg>
-      <SkylineLife stars={stars} />
+      <SkylineLife />
     </div>
   );
 }
@@ -520,13 +634,13 @@ export function Vignette({ view, className = "" }: { view: View; className?: str
   const v = views[view];
   const [x, y, w, h] = v.box;
   return (
-    <svg viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMaxYMax meet" className={`skyline is-blue-paper overflow-visible ${className}`} aria-hidden="true">
+    <svg viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMaxYMax meet" className={`skyline overflow-visible ${className}`} aria-hidden="true">
       <Drawn pieces={v.pieces.map((p) => (p.tone === "far" ? { ...p, tone: "near" } : p))} delay={(p) => 80 + Math.max(0, p.x - x!) * 0.8} />
       {v.trees.map((t, i) => (
         <g key={i} transform={`translate(0 ${y! + h! - t.base})`}><Trees items={[t]} delay={() => 420} /></g>
       ))}
       {v.people.map((i) => (
-        <g key={i} transform={`translate(${x! + w! * (0.3 + 0.22 * i)} ${y! + h! - 0.5})`} stroke="var(--color-navy)" strokeWidth="1.2" strokeLinecap="round" fill="var(--color-navy)">
+        <g key={i} transform={`translate(${x! + w! * (0.3 + 0.22 * i)} ${y! + h! - 0.5})`} stroke="var(--edge)" strokeWidth="1.2" strokeLinecap="round" fill="var(--edge)">
           <path d="M0 -9L-2.5 0M0 -9L3 0" />
           <path d="M-2.6 -9L-2 -17.5H2L2.6 -9z" />
           <circle cx="0.3" cy="-20.6" r="2.2" />

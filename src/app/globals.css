@@ -13,6 +13,7 @@
   --color-danger: #b42318;
 
   --font-sans: var(--font-hanken), "Helvetica Neue", Arial, sans-serif;
+  --font-mark: var(--font-garamond), Garamond, Georgia, serif;
   --font-serif: var(--font-source), Georgia, serif;
 
   --ease-out-soft: cubic-bezier(0.22, 0.8, 0.24, 1);
@@ -254,6 +255,7 @@
 .skyline {
   --paper: #fff;
   --far: var(--color-columbia);
+  --tower: #6f9bc8;
   --near: var(--color-mid);
   --edge: var(--color-navy);
   --lit: var(--color-columbia);
@@ -263,6 +265,15 @@
 .is-blue-paper {
   --paper: var(--color-columbia);
   --lit: var(--color-mid);
+}
+.is-navy-paper {
+  --paper: var(--color-navy);
+  --far: var(--color-mid);
+  --near: var(--color-columbia);
+  --edge: var(--color-columbia);
+}
+.still {
+  --rise: none;
 }
 .is-night {
   --paper: var(--color-navy);
@@ -293,7 +304,12 @@
   transform-origin: 50% 80%;
 }
 .flock {
-  transform: translate(1080px, 120px);
+  transform: translate(var(--x), 120px);
+}
+@media (max-width: 40rem) {
+  .flock.is-extra {
+    display: none;
+  }
 }
 .flag {
   transform-origin: 0 7px;
@@ -303,54 +319,6 @@
   opacity: var(--dark, 0);
 }
 
-/* The magnifying glass over the skyline. The loop moves the outer box, the glass inside only grows. */
-.lens {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: clamp(9.5rem, 17vw, 16rem);
-  aspect-ratio: 1;
-  pointer-events: none;
-  will-change: transform;
-}
-.lens-glass {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--color-navy);
-  box-shadow:
-    0 0 0 1.5px var(--color-navy),
-    0 0 0 6px #fff,
-    0 0 0 7.5px var(--color-navy);
-  opacity: 0;
-  transform: scale(0.3);
-  transition:
-    transform 0.5s var(--ease-out-soft),
-    opacity 0.2s ease;
-}
-.lens.is-on .lens-glass {
-  opacity: 1;
-  transform: none;
-}
-.lens-view {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--w);
-  height: var(--h);
-  will-change: transform;
-}
-.lens-view > svg {
-  --lamp: none;
-  position: absolute;
-  left: -1.5%;
-  width: 103%;
-  height: 100%;
-}
-#skyline {
-  touch-action: pan-y;
-}
 .walker {
   transform: translate(var(--x), var(--y));
 }
@@ -379,7 +347,7 @@
     animation: flap 0.5s ease-in-out infinite alternate;
   }
   .flock {
-    animation: fly 46s linear -19s infinite;
+    animation: fly var(--t) linear var(--d) infinite;
   }
   .flag {
     animation:
@@ -388,10 +356,10 @@
   }
   /* Windows switch on and off like real ones, in steps, so almost nothing is redrawn. */
   .lights-0 {
-    animation: var(--lamp, lamp) 17s step-end infinite;
+    animation: lamp 17s step-end infinite;
   }
   .lights-1 {
-    animation: var(--lamp, lamp) 23s step-end -9s infinite;
+    animation: lamp 23s step-end -9s infinite;
   }
   .lights-far.lights {
     animation: none;
@@ -514,13 +482,116 @@
   opacity: 0;
 }
 .opening-run .opening-mark {
-  transform: scale(2.4);
+  transform: scale(1.6);
 }
 .opening-canvas {
   transition: opacity 0.45s ease;
 }
 .opening-land .opening-canvas {
   opacity: 0;
+}
+
+/* ---------- Lions ---------- */
+.lions {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.lion {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.lion-art {
+  position: absolute;
+  left: -27px;
+  top: -38px;
+  overflow: visible;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+  transform-origin: 50% 90%;
+}
+.is-gone .lion-art {
+  opacity: 0;
+  transform: scale(0.3);
+}
+/* A thin white edge keeps it readable on the navy parts of the page. */
+.lion-art {
+  filter: drop-shadow(0 0 0.6px #fff) drop-shadow(0 0 0.6px #fff);
+}
+.lion-body {
+  fill: #6c97c4;
+}
+.lion-dark,
+.lion-eye {
+  fill: var(--color-navy);
+}
+.lion-tail:not(circle),
+.lion-leg {
+  fill: none;
+  stroke: #6c97c4;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lion-leg.is-b {
+  stroke: #4f7cad;
+}
+.lion-tail:not(circle) {
+  stroke-width: 2.2;
+}
+.lion-leg {
+  transform-box: fill-box;
+  transform-origin: 20% 0;
+}
+.lion[data-state="run"] .lion-leg {
+  animation: gallop 0.17s ease-in-out infinite alternate;
+}
+.lion[data-state="run"] .lion-leg.is-b {
+  animation-direction: alternate-reverse;
+}
+.lion[data-state="run"] .lion-line {
+  animation: bob 0.17s ease-in-out infinite alternate;
+}
+.lion[data-state="air"] .lion-leg.is-a {
+  transform: rotate(-38deg);
+}
+.lion[data-state="air"] .lion-leg.is-b {
+  transform: rotate(38deg);
+}
+.lion[data-state="sit"] .lion-tail {
+  transform-origin: -15px -17px;
+  animation: swish 0.3s ease-in-out infinite alternate;
+}
+@keyframes gallop {
+  from {
+    transform: rotate(-34deg);
+  }
+  to {
+    transform: rotate(34deg);
+  }
+}
+@keyframes bob {
+  to {
+    transform: translateY(-1.6px);
+  }
+}
+@keyframes swish {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
 }
 
 /* ---------- Path through the club ---------- */
@@ -719,17 +790,16 @@
 }
 .footer-mark {
   display: block;
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 39cqw;
+  font-family: var(--font-mark);
+  font-weight: 500;
+  font-size: 38cqw;
   line-height: 0.76;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.01em;
   text-align: center;
-  text-indent: -0.05em;
   white-space: nowrap;
   color: var(--color-columbia);
   padding-top: 0.03em;
-  padding-bottom: 0.09em;
+  padding-bottom: 0.15em;
   will-change: transform;
 }
 .footer-city {

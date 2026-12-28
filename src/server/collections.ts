@@ -4,16 +4,19 @@ import { and, eq, inArray, max, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { atomic, getDb } from "@/db";
-import { boardMembers, events, eventSpeakers, speakers } from "@/db/schema";
-import { boardInput, eventInput, speakerInput } from "@/lib/content";
+import { boardMembers, events, eventSpeakers, speakers, tabs } from "@/db/schema";
+import { type Block, boardInput, eventInput, speakerInput, tabInput } from "@/lib/content";
+import { takenSlugs } from "@/lib/tabs";
 import { fromNewYork } from "@/lib/time";
 import { conflict, UserError } from "./api";
 import { getStorage } from "./storage";
 
-export const collectionNames = ["board", "speakers", "events"] as const;
+export const collectionNames = ["board", "speakers", "events", "tabs"] as const;
 export type CollectionName = (typeof collectionNames)[number];
 
 const people = { board: boardMembers, speakers } as const;
+const ordered = { ...people, tabs } as const;
+const MAX_TABS = 14;
 
 export function toCollection(name: string): CollectionName {
   if ((collectionNames as readonly string[]).includes(name)) return name as CollectionName;
@@ -78,7 +81,7 @@ async function savePerson(name: "board" | "speakers", raw: unknown) {
   return { id: created.id, version: updatedAt.toISOString() };
 }
 
-const slugify = (title: string) =>
+const slugify = (title: string, fallback = "event") =>
   title
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -86,7 +89,7 @@ const slugify = (title: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60)
-    .replace(/-+$/, "") || "event";
+    .replace(/-+$/, "") || fallback;
 
 function readTime(local: string, field: string) {
   const date = fromNewYork(local);
@@ -170,7 +173,59 @@ async function saveEvent(raw: unknown) {
   return result;
 }
 
-export const save = (name: CollectionName, raw: unknown) => (name === "events" ? saveEvent(raw) : savePerson(name, raw));
+const tabImages = (tab: { imageUrl: string; blocks: unknown }) => [
+  tab.imageUrl,
+  ...((tab.blocks as Block[] | null) ?? []).flatMap((b) => [b.imageUrl, ...b.people.map((p) => p.photoUrl)]),
+];
+
+async function saveTab(raw: unknown) {
+  const { id, ...values } = tabInput.parse(raw);
+  const { version, createId } = envelope.parse(raw);
+  const updatedAt = new Date();
+  const db = await getDb();
+  if (id) {
+    const [before] = await db.select().from(tabs).where(eq(tabs.id, id));
+    if (!before) throw gone();
+    if (!version) throw conflict();
+    const done = await db
+      .update(tabs)
+      // Built-in pages have their own content, so they never carry sections.
+      .set({ ...values, blocks: before.kind === "page" ? values.blocks : [], updatedAt })
+      .where(and(eq(tabs.id, id), sameVersion(tabs.updatedAt, version)))
+      .returning({ id: tabs.id });
+    if (!done.length) throw conflict();
+    const kept = new Set(tabImages(values));
+    for (const url of new Set(tabImages(before))) if (!kept.has(url)) await discard(url);
+    return { id, version: updatedAt.toISOString() };
+  }
+  const rows = await db.select({ id: tabs.id, slug: tabs.slug, sort: tabs.sort }).from(tabs);
+  const newId = createId ?? randomUUID();
+  const again = rows.find((r) => r.id === newId);
+  if (!again && rows.length >= MAX_TABS) throw new UserError(`The site can have at most ${MAX_TABS} tabs. Delete one first.`);
+  const base = slugify(values.label, "page");
+  const taken = new Set([...takenSlugs, ...rows.map((r) => r.slug)]);
+  const slug = again?.slug ?? (taken.has(base) ? `${base}-${newId.slice(0, 6)}` : base);
+  await db
+    .insert(tabs)
+    .values({ id: newId, kind: "page", slug, ...values, sort: Math.max(-1, ...rows.map((r) => r.sort)) + 1, updatedAt })
+    .onConflictDoUpdate({ target: tabs.id, set: { ...values, updatedAt } });
+  return { id: newId, version: updatedAt.toISOString() };
+}
+
+export const save = (name: CollectionName, raw: unknown) =>
+  name === "events" ? saveEvent(raw) : name === "tabs" ? saveTab(raw) : savePerson(name, raw);
+
+/** Hides something on the site, or shows it again. Everything about it is kept. */
+export async function setVisible(name: CollectionName, raw: unknown) {
+  const { id, visible } = z.object({ id: z.uuid(), visible: z.boolean() }).parse(raw);
+  const db = await getDb();
+  const updatedAt = new Date();
+  const done =
+    name === "events"
+      ? await db.update(events).set({ published: visible, updatedAt }).where(eq(events.id, id)).returning({ id: events.id })
+      : await db.update(ordered[name]).set({ visible, updatedAt }).where(eq(ordered[name].id, id)).returning({ id: ordered[name].id });
+  if (!done.length) throw gone();
+}
 
 export async function remove(name: CollectionName, rawId: unknown) {
   const id = z.uuid("Not found.").parse(rawId);
@@ -178,6 +233,12 @@ export async function remove(name: CollectionName, rawId: unknown) {
   if (name === "events") {
     const [row] = await db.delete(events).where(eq(events.id, id)).returning({ image: events.imageUrl });
     await discard(row?.image);
+  } else if (name === "tabs") {
+    const [row] = await db.delete(tabs).where(and(eq(tabs.id, id), eq(tabs.kind, "page"))).returning();
+    if (!row && (await db.select({ id: tabs.id }).from(tabs).where(eq(tabs.id, id))).length) {
+      throw new UserError("This page is part of the site and cannot be deleted. You can hide it instead.");
+    }
+    if (row) for (const url of new Set(tabImages(row))) await discard(url);
   } else {
     const table = people[name];
     const [row] = await db.delete(table).where(eq(table.id, id)).returning({ image: table.photoUrl });
@@ -188,7 +249,7 @@ export async function remove(name: CollectionName, rawId: unknown) {
 export async function reorder(name: CollectionName, raw: unknown) {
   if (name === "events") throw new UserError("Events are ordered by date.");
   const ids = z.object({ ids: z.array(z.uuid()).min(1).max(500) }).parse(raw).ids;
-  const table = people[name];
+  const table = ordered[name];
   const rank = sql.join(
     ids.map((id, i) => sql`when ${table.id} = ${id} then ${i}::int`),
     sql` `,

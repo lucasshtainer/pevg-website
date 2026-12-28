@@ -1,19 +1,15 @@
-import type { Metadata } from "next";
 import { RecruitingBanner } from "@/components/public/recruiting-banner";
 import { PageTop, Prose, Split } from "@/components/public/ui";
-import { getContent } from "@/server/data";
+import { getContent, getOpenTab, requireTab, tabMetadata } from "@/server/data";
 
-export const metadata: Metadata = {
-  title: "About",
-  description: "Who we are, how PEVG started, and what members learn about private equity and venture capital.",
-  alternates: { canonical: "/about" },
-};
+export const generateMetadata = () => tabMetadata("about", "Who we are, how PEVG started, and what members learn about private equity and venture capital.");
 
 export default async function About() {
+  const tab = await requireTab("about");
   const { about, recruiting } = await getContent();
   return (
     <>
-      <PageTop title="About" view="library" />
+      <PageTop tab={tab} />
       {about.who && <Split title="Who we are" first><Prose text={about.who} className="text-[clamp(1.3125rem,1.2rem+0.6vw,1.625rem)] leading-[1.5]" /></Split>}
       {about.story && <Split title="Our story"><Prose text={about.story} /></Split>}
       {(about.learn.length > 0 || about.learnIntro) && (
@@ -29,7 +25,7 @@ export default async function About() {
           </dl>
         </Split>
       )}
-      <RecruitingBanner recruiting={recruiting} />
+      {(await getOpenTab("recruiting")) && <RecruitingBanner recruiting={recruiting} />}
     </>
   );
 }

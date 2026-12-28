@@ -7,7 +7,7 @@ import { role } from "@/components/public/speaker-card";
 import { Button, Prose, TextLink } from "@/components/public/ui";
 import { Words } from "@/components/public/words";
 import { isPast, longDate, timeRange } from "@/lib/time";
-import { getPublicEvents } from "@/server/data";
+import { getOpenTab, getPublicEvents } from "@/server/data";
 
 type Props = { params: Promise<{ slug: string }> };
 const find = async ({ params }: Props) => {
@@ -31,6 +31,8 @@ export default async function EventPage(props: Props) {
   const event = await find(props);
   if (!event) notFound();
   const past = isPast(event);
+  const speakersOpen = !!(await getOpenTab("speakers"));
+  const row = "person group grid grid-cols-[4.5rem_1fr] items-center gap-4 border-t border-line py-4";
   return (
     <article className="wrap pt-8 pb-16 sm:pt-12 sm:pb-28">
       <p><TextLink href="/events">All events</TextLink></p>
@@ -55,17 +57,22 @@ export default async function EventPage(props: Props) {
             <section className="mt-10">
               <h2 className="title-md mb-2">{event.speakers.length === 1 ? "Speaker" : "Speakers"}</h2>
               <ul>
-                {event.speakers.map((s) => (
-                  <li key={s.id}>
-                    <Link href={`/speakers#s-${s.id}`} className="person group grid grid-cols-[4.5rem_1fr] items-center gap-4 border-t border-line py-4">
+                {event.speakers.map((s) => {
+                  const card = (
+                    <>
                       <Portrait name={s.name} src={s.photoUrl} sizes="72px" className="!text-2xl" />
                       <span className="min-w-0">
-                        <span className="ink-link wrap-anywhere">{s.name}</span>
+                        <span className={speakersOpen ? "ink-link wrap-anywhere" : "wrap-anywhere text-navy"}>{s.name}</span>
                         <span className="block wrap-anywhere text-muted">{role(s)}</span>
                       </span>
-                    </Link>
-                  </li>
-                ))}
+                    </>
+                  );
+                  return (
+                    <li key={s.id}>
+                      {speakersOpen ? <Link href={`/speakers#s-${s.id}`} className={row}>{card}</Link> : <div className={row}>{card}</div>}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}

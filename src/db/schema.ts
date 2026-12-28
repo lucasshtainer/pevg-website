@@ -8,11 +8,14 @@ const stamps = {
 export const boardMembers = pgTable("board_members", {
   id: uuid("id").primaryKey(),
   name: text("name").notNull(),
+  /** Which part of the Team page: "board" or "analysts". */
+  team: text("team").notNull().default("board"),
   position: text("position").notNull(),
   school: text("school").notNull().default(""),
   classYear: text("class_year").notNull().default(""),
   bio: text("bio").notNull().default(""),
   linkedin: text("linkedin").notNull().default(""),
+  email: text("email").notNull().default(""),
   photoUrl: text("photo_url").notNull().default(""),
   sort: integer("sort").notNull().default(0),
   visible: boolean("visible").notNull().default(true),
@@ -60,6 +63,22 @@ export const eventSpeakers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.eventId, t.speakerId] })],
 );
+
+/** The pages in the menu. "kind" is one of the built-in pages, or "page" for one made in the admin panel. */
+export const tabs = pgTable("tabs", {
+  id: uuid("id").primaryKey(),
+  kind: text("kind").notNull(),
+  slug: text("slug").notNull().unique(),
+  label: text("label").notNull(),
+  heading: text("heading").notNull().default(""),
+  tone: text("tone").notNull().default("blue"),
+  art: text("art").notNull().default("none"),
+  imageUrl: text("image_url").notNull().default(""),
+  blocks: jsonb("blocks").notNull().default([]),
+  sort: integer("sort").notNull().default(0),
+  visible: boolean("visible").notNull().default(true),
+  ...stamps,
+});
 
 /** One row per group of site text. The shape of each value is defined in lib/content.ts. */
 export const settings = pgTable("settings", {

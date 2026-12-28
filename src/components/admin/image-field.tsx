@@ -19,12 +19,14 @@ const toBlob = (canvas: HTMLCanvasElement, quality: number) =>
 /** Choose, crop and preview a picture. Nothing is uploaded until the form is saved. */
 export function ImageField({
   label,
+  hint,
   value,
   onChange,
   shape,
   error,
 }: {
   label: string;
+  hint?: string;
   value: string;
   onChange: (url: string) => void;
   shape: Shape;
@@ -55,7 +57,7 @@ export function ImageField({
         {label}
         <span className="font-normal text-muted"> (optional)</span>
       </p>
-      <p className="mt-0.5 text-sm text-muted">JPG, PNG or WebP. You can crop it to {shapes[shape].name} next.</p>
+      <p className="mt-0.5 text-sm text-muted">{hint && `${hint} `}JPG, PNG or WebP. You can crop it to {shapes[shape].name} next.</p>
       <div className="mt-3 flex flex-wrap items-end gap-4">
         {value ? (
           <img

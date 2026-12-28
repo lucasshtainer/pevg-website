@@ -1,9 +1,12 @@
 import "server-only";
 import { asc, desc } from "drizzle-orm";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "@/db";
-import { boardMembers, events, eventSpeakers, settings, speakers } from "@/db/schema";
-import { type Content, defaultContent, type SectionKey, sections } from "@/lib/content";
+import { boardMembers, events, eventSpeakers, settings, speakers, tabs } from "@/db/schema";
+import { type Block, type Content, defaultContent, type SectionKey, sections, tabInput } from "@/lib/content";
+import type { Art, BuiltIn, TeamKey, Tone } from "@/lib/tabs";
 import { isPast } from "@/lib/time";
 
 // Read helpers. cache() removes repeat queries within one page view only,
@@ -13,6 +16,35 @@ export type BoardMember = typeof boardMembers.$inferSelect;
 export type Speaker = typeof speakers.$inferSelect;
 export type EventRow = typeof events.$inferSelect;
 export type EventWithSpeakers = EventRow & { speakers: Speaker[] };
+
+export type Tab = Omit<typeof tabs.$inferSelect, "tone" | "art" | "blocks" | "kind"> & { kind: BuiltIn | "page"; tone: Tone; art: Art; blocks: Block[] };
+
+export const getTabs = cache(async (): Promise<Tab[]> => {
+  const rows = await (await getDb()).select().from(tabs).orderBy(asc(tabs.sort), asc(tabs.createdAt));
+  const { tone, art, blocks } = tabInput.shape;
+  return rows.map((r) => ({
+    ...r,
+    kind: r.kind as Tab["kind"],
+    tone: tone.catch("blue").parse(r.tone),
+    art: art.catch("none").parse(r.art),
+    blocks: blocks.catch([]).parse(r.blocks),
+  }));
+});
+export const getVisibleTabs = async () => (await getTabs()).filter((t) => t.visible);
+
+/** The tab of a built-in page, or undefined while it is hidden. */
+export const getOpenTab = async (kind: BuiltIn) => (await getVisibleTabs()).find((t) => t.kind === kind);
+
+/** For built-in pages: the tab, or the "not found" page while it is hidden. */
+export async function requireTab(kind: BuiltIn): Promise<Tab> {
+  return (await getOpenTab(kind)) ?? notFound();
+}
+
+export async function tabMetadata(kind: BuiltIn, description: string): Promise<Metadata> {
+  const tab = await getOpenTab(kind);
+  if (!tab) return { title: "Page not found" };
+  return { title: tab.heading || tab.label, description, alternates: { canonical: `/${tab.slug}` } };
+}
 
 const getSettings = cache(async () => (await getDb()).select().from(settings));
 
@@ -36,12 +68,14 @@ export const getContent = cache(async (): Promise<Content> => {
 export const getBoard = cache(async () =>
   (await getDb()).select().from(boardMembers).orderBy(asc(boardMembers.sort), asc(boardMembers.createdAt)),
 );
-export const getVisibleBoard = async () => (await getBoard()).filter((m) => m.visible);
+/** Public lists are empty while their tab is hidden, so nothing links to a page that is not there. */
+export const getVisibleTeam = async (team: TeamKey) =>
+  (await getOpenTab("board")) ? (await getBoard()).filter((m) => m.visible && m.team === team) : [];
 
 export const getSpeakers = cache(async () =>
   (await getDb()).select().from(speakers).orderBy(asc(speakers.sort), asc(speakers.createdAt)),
 );
-export const getVisibleSpeakers = async () => (await getSpeakers()).filter((s) => s.visible);
+export const getVisibleSpeakers = async () => ((await getOpenTab("speakers")) ? (await getSpeakers()).filter((s) => s.visible) : []);
 
 const getLinks = cache(async () => (await getDb()).select().from(eventSpeakers).orderBy(asc(eventSpeakers.sort)));
 
@@ -61,7 +95,8 @@ export const getEvents = cache(async (): Promise<EventWithSpeakers[]> => {
 
 /** Published events, with hidden speakers removed. */
 export const getPublicEvents = cache(async () => {
-  const all = (await getEvents())
+  const open = await getOpenTab("events");
+  const all = (open ? await getEvents() : [])
     .filter((e) => e.published)
     .map((e) => ({ ...e, speakers: e.speakers.filter((s) => s.visible) }));
   const now = new Date();

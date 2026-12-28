@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { count } from "drizzle-orm";
 import { defaultContent } from "../lib/content";
+import { builtInTabs } from "../lib/tabs";
 import type { Handle } from "./index";
-import { boardMembers, events, eventSpeakers, seedMarks, settings, speakers } from "./schema";
+import { boardMembers, events, eventSpeakers, seedMarks, settings, speakers, tabs } from "./schema";
 
 const DAY = 86_400_000;
 
@@ -22,6 +23,16 @@ export async function seed({ db, atomic }: Handle) {
         .values(Object.entries(defaultContent).map(([key, value]) => ({ key, value })))
         .onConflictDoNothing(),
       tx.insert(seedMarks).values({ key: "settings" }).onConflictDoNothing(),
+    ]);
+  }
+
+  if (!done.has("tabs")) {
+    await atomic((tx) => [
+      tx
+        .insert(tabs)
+        .values(builtInTabs.map(({ kind, slug, label, art }, sort) => ({ id: randomUUID(), kind, slug, label, art, sort })))
+        .onConflictDoNothing(),
+      tx.insert(seedMarks).values({ key: "tabs" }).onConflictDoNothing(),
     ]);
   }
 

@@ -1,6 +1,8 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { type View, Vignette } from "./skyline";
+import type { Tab } from "@/server/data";
+import { Vignette } from "./skyline";
 import { Words } from "./words";
 
 export function Arrow({ className = "", back = false }: { className?: string; back?: boolean }) {
@@ -39,6 +41,12 @@ export function Button({ href, children, tone = "navy" }: { href: string; childr
   );
 }
 
+/** An email address that, when it has to wrap, breaks before the @ and not inside a word. */
+export function Email({ address }: { address: string }) {
+  const at = address.lastIndexOf("@");
+  return <>{address.slice(0, at)}<wbr />{address.slice(at)}</>;
+}
+
 export const NewTab = () => <span className="sr-only"> (opens in a new tab)</span>;
 
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
@@ -61,16 +69,32 @@ export function Prose({ text, className = "" }: { text: string; className?: stri
   );
 }
 
-/** The blue band at the top of every inner page. Each page has its own detail of the skyline drawing. */
-export function PageTop({ title, view, children }: { title: string; view: View; children?: ReactNode }) {
+const bands = {
+  blue: { band: "bg-columbia", title: "text-navy", paper: "is-blue-paper" },
+  white: { band: "bg-white", title: "text-navy", paper: "" },
+  navy: { band: "on-navy bg-navy", title: "text-white", paper: "is-navy-paper" },
+};
+
+/** The band at the top of every inner page. Its color and picture are chosen in the admin panel. */
+export function PageTop({ tab }: { tab: Pick<Tab, "label" | "heading" | "tone" | "art" | "imageUrl"> }) {
+  const look = bands[tab.tone];
+  const title = tab.heading || tab.label;
+  // Titles of several words wrap before they reach the picture.
+  const room = tab.imageUrl || (tab.art !== "none" && title.includes(" ")) ? "sm:max-w-[46%]" : "max-w-3xl";
   return (
-    <div className="relative overflow-hidden bg-columbia">
-      <div className="wrap relative flex min-h-[19rem] flex-col justify-start pt-9 sm:min-h-[24rem] sm:justify-end sm:pt-14 sm:pb-12 lg:min-h-[27rem]">
-        <Vignette view={view} className="absolute right-[clamp(1.25rem,4.5vw,4rem)] bottom-0 h-[56%] w-[78%] sm:h-[88%] sm:w-[44%] lg:w-[54%]" />
-        <h1 className="relative max-w-3xl font-sans text-[clamp(3.25rem,1.8rem+6vw,7.5rem)] leading-[0.95] font-medium tracking-[-0.045em] wrap-anywhere text-navy">
+    <div className={`relative overflow-hidden ${look.band}`}>
+      {tab.imageUrl && (
+        <div className="absolute right-0 bottom-0 h-[56%] w-full sm:h-full sm:w-[50%]">
+          <Image src={tab.imageUrl} alt="" fill priority sizes="(min-width: 640px) 50vw, 100vw" className="object-cover" />
+        </div>
+      )}
+      <div className={`wrap relative flex min-h-[19rem] flex-col justify-start pt-9 sm:min-h-[24rem] sm:justify-end sm:pt-14 sm:pb-12 lg:min-h-[27rem] ${tab.tone === "white" && (tab.imageUrl || tab.art === "none") ? "border-b border-line" : ""}`}>
+        {!tab.imageUrl && tab.art !== "none" && (
+          <Vignette view={tab.art} className={`absolute right-[clamp(1.25rem,4.5vw,4rem)] bottom-0 h-[56%] w-[78%] sm:h-[88%] sm:w-[44%] lg:w-[54%] ${look.paper}`} />
+        )}
+        <h1 className={`relative font-sans text-[clamp(3.25rem,1.8rem+6vw,7.5rem)] leading-[0.95] font-medium tracking-[-0.045em] wrap-anywhere ${look.title} ${room}`}>
           <Words text={title} load />
         </h1>
-        {children}
       </div>
     </div>
   );

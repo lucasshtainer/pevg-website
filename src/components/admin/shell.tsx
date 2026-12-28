@@ -7,7 +7,9 @@ import { buttons } from "./fields";
 
 const nav = [
   ["/admin", "Dashboard"],
-  ["/admin/board", "Board"],
+  ["/admin/tabs", "Tabs and pages"],
+  ["/admin/team", "Team"],
+  ["/admin/founders", "Founding members"],
   ["/admin/events", "Events"],
   ["/admin/speakers", "Speakers"],
   ["/admin/recruiting", "Recruiting"],

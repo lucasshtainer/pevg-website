@@ -4,19 +4,23 @@ import { Shell } from "@/components/admin/shell";
 import { requireAdminPage } from "@/server/auth";
 import { getBoard } from "@/server/data";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ team?: string }> }) {
   await requireAdminPage();
-  const { id } = await params;
+  const [{ id }, { team: asked }] = await Promise.all([params, searchParams]);
   const row = id === "new" ? null : (await getBoard()).find((m) => m.id === id);
   if (row === undefined) notFound();
+  const team = (row?.team ?? asked) === "analysts" ? "analysts" : "board";
   return (
-    <Shell title={row ? row.name : "Add board member"} back={["/admin/board", "All board members"]}>
+    <Shell title={row ? row.name : team === "analysts" ? "Add analyst" : "Add board member"} back={["/admin/team", "Whole team"]}>
       <PersonForm
+        key={row?.id ?? team}
         kind="board"
         version={row?.updatedAt.toISOString()}
         initial={{
           id: row?.id,
           name: row?.name ?? "",
+          team,
+          email: row?.email ?? "",
           position: row?.position ?? "",
           school: row?.school ?? "",
           classYear: row?.classYear ?? "",

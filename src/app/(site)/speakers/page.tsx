@@ -1,22 +1,18 @@
-import type { Metadata } from "next";
 import { Portrait } from "@/components/public/portrait";
 import { role } from "@/components/public/speaker-card";
 import { PageTop, Prose, TextLink } from "@/components/public/ui";
 import { Words } from "@/components/public/words";
 import { shortDate } from "@/lib/time";
-import { getPublicEvents, getVisibleSpeakers } from "@/server/data";
+import { getPublicEvents, getVisibleSpeakers, requireTab, tabMetadata } from "@/server/data";
 
-export const metadata: Metadata = {
-  title: "Speakers",
-  description: "People who have spoken, or will speak, at PEVG events.",
-  alternates: { canonical: "/speakers" },
-};
+export const generateMetadata = () => tabMetadata("speakers", "People who have spoken, or will speak, at PEVG events.");
 
 export default async function Speakers() {
+  const tab = await requireTab("speakers");
   const [speakers, { all }] = await Promise.all([getVisibleSpeakers(), getPublicEvents()]);
   return (
     <>
-      <PageTop title="Speakers" view="midtown" />
+      <PageTop tab={tab} />
       <div className="wrap py-6 sm:py-10">
         {!speakers.length && <p className="py-10">Speakers will be listed here soon.</p>}
         {speakers.map((s, i) => {

@@ -1,12 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import type { Content } from "@/lib/content";
+import type { Block, Content } from "@/lib/content";
+import { type Art, arts, type TeamKey, teams, type Tone, tones } from "@/lib/tabs";
 import { newId } from "./client";
 import { DeleteButton } from "./confirm";
 import { Editor } from "./editor";
 import { buttons, Check, Group, LongField, TextField } from "./fields";
 import { ImageField } from "./image-field";
+import { ArtPicker, TonePicker } from "./pickers";
 import { SortableList } from "./sortable";
 
 export type PersonValue = {
@@ -16,7 +18,9 @@ export type PersonValue = {
   linkedin: string;
   photoUrl: string;
   visible: boolean;
-  // board members
+  // team members
+  team?: TeamKey;
+  email?: string;
   position?: string;
   school?: string;
   classYear?: string;
@@ -26,6 +30,9 @@ export type PersonValue = {
   featured?: boolean;
 };
 
+/** The Team page keeps its people in the "board" collection. */
+const listOf = (collection: string) => `/admin/${collection === "board" ? "team" : collection}`;
+
 function useDelete(collection: string, id: string | undefined, name: string) {
   const router = useRouter();
   if (!id) return null;
@@ -34,7 +41,7 @@ function useDelete(collection: string, id: string | undefined, name: string) {
       path={`${collection}?id=${id}`}
       name={name}
       onDeleted={() => {
-        router.push(`/admin/${collection}?done=deleted`);
+        router.push(`${listOf(collection)}?done=deleted`);
         router.refresh();
       }}
     />
@@ -44,13 +51,24 @@ function useDelete(collection: string, id: string | undefined, name: string) {
 export function PersonForm({ kind, initial, version }: { kind: "board" | "speakers"; initial: PersonValue; version?: string }) {
   const remove = useDelete(kind, initial.id, initial.name);
   return (
-    <Editor initial={initial} path={kind} version={version} imageKey="photoUrl" backTo={initial.id ? undefined : () => `/admin/${kind}?done=added`} aside={remove}>
+    <Editor initial={initial} path={kind} version={version} backTo={initial.id ? undefined : () => `${listOf(kind)}?done=added`} aside={remove}>
       {(v, set, err) => (
         <>
           <TextField label="Name" required max={80} value={v.name} onChange={(x) => set("name", x)} error={err.name} />
           {kind === "board" ? (
             <>
-              <TextField label="Position" required max={80} value={v.position!} onChange={(x) => set("position", x)} error={err.position} />
+              <fieldset>
+                <legend className="font-medium text-navy">Shown under</legend>
+                <div className="mt-1.5 flex gap-6">
+                  {(Object.keys(teams) as TeamKey[]).map((key) => (
+                    <label key={key} className="flex min-h-11 cursor-pointer items-center gap-2.5 font-medium text-navy">
+                      <input type="radio" name="team" className="size-5 accent-navy" checked={v.team === key} onChange={() => set("team", key)} />
+                      {teams[key]}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <TextField label="Position" required={v.team === "board"} max={80} value={v.position!} onChange={(x) => set("position", x)} error={err.position} />
               <div className="grid gap-5 sm:grid-cols-2">
                 <TextField label="School" max={80} hint="Such as CC, SEAS, GS or Barnard" value={v.school!} onChange={(x) => set("school", x)} error={err.school} />
                 <TextField label="Class year" max={20} hint="Such as '27 or 2027" value={v.classYear!} onChange={(x) => set("classYear", x)} error={err.classYear} />
@@ -63,7 +81,8 @@ export function PersonForm({ kind, initial, version }: { kind: "board" | "speake
             </div>
           )}
           <ImageField label="Photo" shape="person" value={v.photoUrl} onChange={(x) => set("photoUrl", x)} error={err.photoUrl} />
-          <LongField label="Bio" max={kind === "board" ? 600 : 1500} value={v.bio} onChange={(x) => set("bio", x)} error={err.bio} />
+          {v.team !== "analysts" && <LongField label={kind === "board" ? "Description" : "Bio"} max={kind === "board" ? 1000 : 1500} value={v.bio} onChange={(x) => set("bio", x)} error={err.bio} />}
+          {kind === "board" && <TextField label="Email" type="email" hint="Anyone who visits the site can see it." value={v.email!} onChange={(x) => set("email", x)} error={err.email} />}
           <TextField label="LinkedIn" type="url" value={v.linkedin} onChange={(x) => set("linkedin", x)} error={err.linkedin} placeholder="https://www.linkedin.com/in/..." />
           <div className="space-y-2">
             <Check label="Show on the site" hint="Turn this off to hide this person without deleting them." checked={v.visible} onChange={(x) => set("visible", x)} />
@@ -91,7 +110,7 @@ export type EventValue = {
 export function EventForm({ initial, version, people }: { initial: EventValue; version?: string; people: { id: string; name: string; detail: string }[] }) {
   const remove = useDelete("events", initial.id, initial.title);
   return (
-    <Editor initial={initial} path="events" version={version} imageKey="imageUrl" backTo={initial.id ? undefined : (v) => `/admin/events?done=${v.published ? "added" : "draft"}`} aside={remove}>
+    <Editor initial={initial} path="events" version={version} backTo={initial.id ? undefined : (v) => `/admin/events?done=${v.published ? "added" : "draft"}`} aside={remove}>
       {(v, set, err) => (
         <>
           <TextField label="Title" required max={120} value={v.title} onChange={(x) => set("title", x)} error={err.title} />
@@ -296,6 +315,92 @@ export function ContactForm({ initial, version }: { initial: Content["contact"];
           <TextField label="Instagram" type="url" value={v.instagram} onChange={(x) => set("instagram", x)} error={err.instagram} placeholder="https://www.instagram.com/..." />
           <TextField label="LinkedIn" type="url" value={v.linkedin} onChange={(x) => set("linkedin", x)} error={err.linkedin} placeholder="https://www.linkedin.com/company/..." />
           <LongField label="Disclaimer" hint="Shown at the bottom of every page." max={800} value={v.disclaimer} onChange={(x) => set("disclaimer", x)} error={err.disclaimer} />
+        </>
+      )}
+    </Editor>
+  );
+}
+
+export function FoundersForm({ initial, version }: { initial: Content["founders"]; version?: string }) {
+  return (
+    <Editor initial={initial} path="settings/founders" version={version}>
+      {(v, set, err) => (
+        <>
+          <p className="text-muted">Shown beside the board on the Team page as a list of names, without photos.</p>
+          <Check label="Show this section on the site" hint="While this is off, you can still add and edit names here." checked={v.visible} onChange={(x) => set("visible", x)} />
+          <TextField label="Heading" required max={60} value={v.title} onChange={(x) => set("title", x)} error={err.title} />
+          <Repeater
+            items={v.people}
+            onChange={(x) => set("people", x)}
+            blank={() => ({ id: newId(), name: "", school: "", classYear: "", linkedin: "", visible: true })}
+            max={60}
+            addLabel="Add founding member"
+            noun="founding member"
+            name={(x) => x.name}
+          >
+            {(item, edit, i) => (
+              <>
+                <TextField label="Name" required max={80} value={item.name} onChange={(name) => edit({ name })} error={err[`people.${i}.name`]} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField label="School" max={80} hint="Such as CC or SEAS" value={item.school} onChange={(school) => edit({ school })} error={err[`people.${i}.school`]} />
+                  <TextField label="Class year" max={20} hint="Such as '26" value={item.classYear} onChange={(classYear) => edit({ classYear })} error={err[`people.${i}.classYear`]} />
+                </div>
+                <TextField label="LinkedIn" type="url" hint="Turns the name into a link." value={item.linkedin} onChange={(linkedin) => edit({ linkedin })} error={err[`people.${i}.linkedin`]} placeholder="https://www.linkedin.com/in/..." />
+                <Check label="Show on the site" checked={item.visible} onChange={(visible) => edit({ visible })} />
+              </>
+            )}
+          </Repeater>
+        </>
+      )}
+    </Editor>
+  );
+}
+
+export type TabValue = { id?: string; label: string; heading: string; tone: Tone; art: Art; imageUrl: string; visible: boolean; blocks: Block[] };
+
+export function TabForm({ initial, version, custom }: { initial: TabValue; version?: string; custom: boolean }) {
+  const remove = useDelete("tabs", custom ? initial.id : undefined, initial.label);
+  return (
+    <Editor initial={initial} path="tabs" version={version} backTo={initial.id ? undefined : () => "/admin/tabs?done=added"} aside={remove}>
+      {(v, set, err) => (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField label="Menu name" required max={24} hint="Short names fit best." value={v.label} onChange={(x) => set("label", x)} error={err.label} />
+            <TextField label="Page title" max={60} hint="Leave empty to use the menu name." value={v.heading} onChange={(x) => set("heading", x)} error={err.heading} />
+          </div>
+          <Check label="Show on the site" hint="When this is off, the tab leaves the menu and its page cannot be opened. Nothing is deleted." checked={v.visible} onChange={(x) => set("visible", x)} />
+          <Group title="Top of the page" hint="The colored band with the page title.">
+            <TonePicker legend="Color" options={tones} value={v.tone} onChange={(x) => set("tone", x)} />
+            <ArtPicker legend="Drawing" options={arts} value={v.art} onChange={(x) => set("art", x)} />
+            <ImageField label="Your own picture" hint="Replaces the drawing. Remove it to bring the drawing back." shape="event" value={v.imageUrl} onChange={(x) => set("imageUrl", x)} error={err.imageUrl} />
+          </Group>
+          {custom && (
+            <Group title="Sections" hint="Everything on this page below the title. A section can have text, a picture, a list of people, or all three.">
+              <Repeater items={v.blocks} onChange={(x) => set("blocks", x)} blank={() => ({ id: newId(), title: "", text: "", imageUrl: "", people: [] })} max={12} addLabel="Add section" noun="section" name={(x) => x.title}>
+                {(b, edit, i) => (
+                  <>
+                    <TextField label="Section heading" max={80} value={b.title} onChange={(title) => edit({ title })} error={err[`blocks.${i}.title`]} />
+                    <LongField label="Text" rows={5} max={5000} hint="Leave an empty line to start a new paragraph." value={b.text} onChange={(text) => edit({ text })} error={err[`blocks.${i}.text`]} />
+                    <ImageField label="Picture" shape="event" value={b.imageUrl} onChange={(imageUrl) => edit({ imageUrl })} error={err[`blocks.${i}.imageUrl`]} />
+                    <div>
+                      <p className="font-medium text-navy">People <span className="font-normal text-muted">(optional)</span></p>
+                      <p className="mt-0.5 mb-3 text-sm text-muted">Without any photos, they show as a simple list of names.</p>
+                      <Repeater items={b.people} onChange={(people) => edit({ people })} blank={() => ({ id: newId(), name: "", detail: "", linkedin: "", photoUrl: "" })} max={40} addLabel="Add person" noun="person" name={(x) => x.name}>
+                        {(p, editPerson, j) => (
+                          <>
+                            <TextField label="Name" required max={80} value={p.name} onChange={(name) => editPerson({ name })} error={err[`blocks.${i}.people.${j}.name`]} />
+                            <TextField label="Detail" max={120} hint="Such as President, CC '27" value={p.detail} onChange={(detail) => editPerson({ detail })} error={err[`blocks.${i}.people.${j}.detail`]} />
+                            <TextField label="LinkedIn" type="url" value={p.linkedin} onChange={(linkedin) => editPerson({ linkedin })} error={err[`blocks.${i}.people.${j}.linkedin`]} placeholder="https://www.linkedin.com/in/..." />
+                            <ImageField label="Photo" shape="person" value={p.photoUrl} onChange={(photoUrl) => editPerson({ photoUrl })} error={err[`blocks.${i}.people.${j}.photoUrl`]} />
+                          </>
+                        )}
+                      </Repeater>
+                    </div>
+                  </>
+                )}
+              </Repeater>
+            </Group>
+          )}
         </>
       )}
     </Editor>

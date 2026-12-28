@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import logo from "@/assets/logo.webp";
 import { SEEN_KEY } from "./opening-script";
 
 declare global {
@@ -14,7 +15,7 @@ const FLIGHT = 1350;
 const LAND = 1560;
 const END = 2050;
 const GIVE_UP = 3000;
-const MARK_SCALE = 2.4;
+const MARK_SCALE = 1.6; // matches .opening-mark in globals.css
 
 /** Set while the effect restarts, so a restart in development does not count as leaving. */
 let leaving = 0;
@@ -116,7 +117,7 @@ async function skylineSpots(): Promise<Spot[]> {
 
 export function Opening({ labels }: { labels: string[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const mark = useRef<HTMLSpanElement>(null);
+  const mark = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -174,7 +175,7 @@ export function Opening({ labels }: { labels: string[] }) {
       const el = canvas.current;
       const label = mark.current;
       const g = el?.getContext("2d");
-      if (!el || !label || !g || !targets) return;
+      if (!el || !label?.naturalWidth || !g || !targets) return;
       const w = window.innerWidth;
       const h = window.innerHeight;
       const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -189,25 +190,19 @@ export function Opening({ labels }: { labels: string[] }) {
       const lines = pick(targets.skyline.filter(visible), budget - words.length);
       const ends = [...words, ...lines].sort((a, b) => a.color - b.color);
 
-      const style = getComputedStyle(label);
-      const size = parseFloat(style.fontSize) * MARK_SCALE;
-      const boxW = size * 4;
-      const starts = sample(boxW, size * 1.6, 2, (c) => {
-        c.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
-        c.textAlign = "center";
-        if ("letterSpacing" in c) c.letterSpacing = `${size * -0.04}px`;
-        const m = c.measureText("P");
-        c.fillText(label.textContent ?? "", boxW / 2, size * 0.8 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
-      });
+      const markW = label.offsetWidth * MARK_SCALE;
+      const markH = label.offsetHeight * MARK_SCALE;
+      const starts = sample(markW, markH, 2, (c) => c.drawImage(label, 0, 0, markW, markH));
       if (!starts.length || !ends.length) return;
 
       const colors = [color("navy"), color("mid"), color("columbia")];
-      const navy = colors[0]!;
+      // The three inks of the logo: black letters, navy and light blue brush strokes.
+      const inks = ["#0a0a0a", "#0c2a50", "#6c97c4"];
       const dots = ends.map((end) => {
         const from = starts[Math.floor(Math.random() * starts.length)]!;
-        const x = from.x + w / 2 - boxW / 2;
-        const y = from.y + h / 2 - size * 0.8;
-        // The mark comes apart from its edges, and each dot takes a curved way home.
+        const x = from.x + (w - markW) / 2;
+        const y = from.y + (h - markH) / 2;
+        // The logo comes apart, and each dot takes a curved way home.
         const bend = (Math.random() - 0.5) * 0.7;
         return {
           x,
@@ -217,6 +212,7 @@ export function Opening({ labels }: { labels: string[] }) {
           cx: (x + end.x) / 2 - (end.y - y) * bend + (Math.random() - 0.5) * 90,
           cy: (y + end.y) / 2 + (end.x - x) * bend * 0.6 + (Math.random() - 0.5) * 90,
           wait: Math.min(1, Math.abs(end.x - w / 2) / w) * 0.22 + Math.random() * 0.2,
+          ink: from.r > 70 ? 2 : from.b > 45 ? 1 : 0,
           color: end.color,
           r: end.color === 0 ? 2 : 1.7,
         };
@@ -227,11 +223,12 @@ export function Opening({ labels }: { labels: string[] }) {
         const p = Math.min(1, Math.max(0, (time - DOTS_START) / FLIGHT));
         if (time >= DOTS_START - 20) {
           g.clearRect(0, 0, w, h);
-          for (const tint of [0, 1, 2]) {
-            for (const late of [false, true]) {
-              g.fillStyle = late ? colors[tint]! : navy;
+          // Dots leave in the colors of the logo and arrive in the colors of the page.
+          for (const late of [false, true]) {
+            for (const tint of [0, 1, 2]) {
+              g.fillStyle = (late ? colors : inks)[tint]!;
               for (const d of dots) {
-                if (d.color !== tint) continue;
+                if ((late ? d.color : d.ink) !== tint) continue;
                 const k = Math.min(1, Math.max(0, (p - d.wait) / 0.58));
                 if (k > 0.32 !== late) continue;
                 const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
@@ -288,9 +285,8 @@ export function Opening({ labels }: { labels: string[] }) {
         </span>
       ))}
       <span className="absolute inset-0 flex items-center justify-center">
-        <span ref={mark} className="opening-mark text-[3.25rem] leading-none font-semibold tracking-[-0.04em] sm:text-[4rem]">
-          PEVG
-        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- the dots are read from this exact file */}
+        <img ref={mark} src={logo.src} width={logo.width} height={logo.height} alt="" className="opening-mark h-44 w-auto sm:h-[min(15rem,34svh)]" />
       </span>
       <span className="opening-label absolute inset-x-0 bottom-6 mx-auto w-max max-sm:bottom-20 sm:bottom-9">
         <svg width="14" height="26" viewBox="0 0 14 26" fill="none" stroke="currentColor" strokeWidth="1.5">

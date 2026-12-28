@@ -11,10 +11,11 @@ import { SpeakerCard } from "@/components/public/speaker-card";
 import { Button, TextLink } from "@/components/public/ui";
 import { Words } from "@/components/public/words";
 import { fitHeadline } from "@/lib/headline";
-import { getContent, getPublicEvents, getVisibleBoard, getVisibleSpeakers } from "@/server/data";
+import { getContent, getOpenTab, getPublicEvents, getVisibleTeam, getVisibleSpeakers } from "@/server/data";
 
 export default async function Home() {
-  const [{ home, recruiting }, { upcoming }, speakers, board] = await Promise.all([getContent(), getPublicEvents(), getVisibleSpeakers(), getVisibleBoard()]);
+  const [{ home, recruiting }, { upcoming }, speakers, board] = await Promise.all([getContent(), getPublicEvents(), getVisibleSpeakers(), getVisibleTeam("board")]);
+  const [aboutOpen, recruitingOpen, team] = await Promise.all([getOpenTab("about"), getOpenTab("recruiting"), getOpenTab("board")]);
   const next = upcoming.slice(0, 3);
   const featured = speakers.filter((s) => s.featured);
   const fit = fitHeadline(home.headline);
@@ -41,7 +42,7 @@ export default async function Home() {
         <section className="border-t border-navy bg-offwhite">
           <div className="wrap py-20 sm:py-32">
             <InkText text={home.intro} className={`max-w-[62rem] wrap-anywhere whitespace-pre-line text-navy ${home.intro.length > 320 ? "text-[clamp(1.5rem,1.2rem+1.2vw,2.25rem)] leading-[1.38]" : "text-[clamp(1.75rem,1.2rem+2.3vw,3.25rem)] leading-[1.22] tracking-[-0.015em]"}`} />
-            <p className="mt-10 sm:mt-14"><Button href="/about">About the club</Button></p>
+            {aboutOpen && <p className="mt-10 sm:mt-14"><Button href="/about">About the club</Button></p>}
           </div>
         </section>
       )}
@@ -73,17 +74,17 @@ export default async function Home() {
         </section>
       )}
 
-      {board.length > 0 && (
+      {team && board.length > 0 && (
         <section className="wrap py-16 sm:py-28">
           <div data-reveal className="mb-10 sm:mb-14 flex flex-wrap items-end justify-between gap-6">
-            <h2 className="title-lg"><Words text="Board" /></h2>
-            <Button href="/board">Meet the board</Button>
+            <h2 className="title-lg"><Words text={team.label} /></h2>
+            <Button href={`/${team.slug}`}>Meet the team</Button>
           </div>
           <BoardGrid members={board.slice(0, 3)} />
         </section>
       )}
 
-      <RecruitingBanner recruiting={recruiting} />
+      {recruitingOpen && <RecruitingBanner recruiting={recruiting} />}
     </>
   );
 }

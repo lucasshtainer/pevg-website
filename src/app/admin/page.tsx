@@ -2,16 +2,18 @@ import Link from "next/link";
 import { Login } from "@/components/admin/login";
 import { Shell } from "@/components/admin/shell";
 import { isAdmin } from "@/server/auth";
-import { getBoard, getContent, getEvents, getPublicEvents, getSpeakers } from "@/server/data";
+import { getBoard, getContent, getEvents, getPublicEvents, getSpeakers, getTabs } from "@/server/data";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default async function Dashboard() {
   if (!(await isAdmin())) return <Login />;
-  const [content, board, events, speakers, pub] = await Promise.all([getContent(), getBoard(), getEvents(), getSpeakers(), getPublicEvents()]);
+  const [content, board, events, speakers, pub, tabs] = await Promise.all([getContent(), getBoard(), getEvents(), getSpeakers(), getPublicEvents(), getTabs()]);
   const drafts = events.filter((e) => !e.published).length;
   const rows = [
-    ["/admin/board", "Board", `${plural(board.filter((m) => m.visible).length, "person", "people")} shown`],
+    ["/admin/tabs", "Tabs and pages", `${tabs.filter((t) => t.visible).length} shown, ${tabs.filter((t) => !t.visible).length} hidden`],
+    ["/admin/team", "Team", `${plural(board.filter((m) => m.visible && m.team === "board").length, "board member")} and ${plural(board.filter((m) => m.visible && m.team === "analysts").length, "analyst")} shown`],
+    ["/admin/founders", "Founding members", content.founders.visible ? `${plural(content.founders.people.filter((p) => p.visible).length, "name")} shown` : "Hidden on the site"],
     ["/admin/events", "Events", `${pub.upcoming.length} upcoming, ${pub.past.length} past, ${plural(drafts, "draft")}`],
     ["/admin/speakers", "Speakers", `${speakers.filter((s) => s.visible).length} shown, ${speakers.filter((s) => s.visible && s.featured).length} on the home page`],
     ["/admin/recruiting", "Recruiting", content.recruiting.open ? "Open" : "Closed"],

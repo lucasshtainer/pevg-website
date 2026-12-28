@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type Art, arts, type TeamKey, teams, type Tone, tones } from "./tabs";
 
 // Shapes and limits for everything a board member can type.
 // The server validates against these on every save.
@@ -38,17 +39,23 @@ const image = z
 
 const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Enter a date and time.");
 
-export const boardInput = z.object({
+const email = z.union([z.literal(""), z.email("Enter a full email address, such as name@example.com.").max(200)]);
+
+export const boardInput = z
+  .object({
   id: id.optional(),
   name: required(80, "Name"),
-  position: required(80, "Position"),
+  team: z.enum(Object.keys(teams) as [TeamKey, ...TeamKey[]]),
+  position: line(80, "Position"),
   school: line(80, "School"),
   classYear: line(20, "Class year"),
-  bio: line(600, "Bio"),
+  bio: line(1000, "Description"),
   linkedin: link,
+  email,
   photoUrl: image,
   visible: z.boolean(),
-});
+})
+  .refine((v) => v.team !== "board" || v.position, { path: ["position"], message: "Position is required." });
 
 export const speakerInput = z.object({
   id: id.optional(),
@@ -80,9 +87,31 @@ export const eventInput = z
     message: "The end time must be after the start time.",
   });
 
-export const stageNames = ["Source", "Diligence", "Invest", "Build", "Exit"] as const;
-
 const itemId = z.string().min(1).max(60);
+
+export const tabInput = z.object({
+  id: id.optional(),
+  label: required(24, "Menu name"),
+  heading: line(60, "Page title"),
+  tone: z.enum(Object.keys(tones) as [Tone, ...Tone[]]),
+  art: z.enum(Object.keys(arts) as [Art, ...Art[]]),
+  imageUrl: image,
+  visible: z.boolean(),
+  blocks: z
+    .array(
+      z.object({
+        id: itemId,
+        title: line(80, "Section heading"),
+        text: line(5000, "Text"),
+        imageUrl: image,
+        people: z
+          .array(z.object({ id: itemId, name: required(80, "Name"), detail: line(120, "Detail"), linkedin: link, photoUrl: image }))
+          .max(40, "Add at most 40 people to a section."),
+      }),
+    )
+    .max(12, "Add at most 12 sections."),
+});
+export type Block = z.output<typeof tabInput>["blocks"][number];
 
 export const sections = {
   home: z.object({
@@ -115,6 +144,22 @@ export const sections = {
         .array(z.object({ id: itemId, question: required(200, "Question"), answer: required(1500, "Answer") }))
         .max(30, "Add at most 30 questions."),
     }),
+  founders: z.object({
+    visible: z.boolean(),
+    title: required(60, "Heading"),
+    people: z
+      .array(
+        z.object({
+          id: itemId,
+          name: required(80, "Name"),
+          school: line(80, "School"),
+          classYear: line(20, "Class year"),
+          linkedin: link,
+          visible: z.boolean(),
+        }),
+      )
+      .max(60, "Add at most 60 people."),
+  }),
   contact: z.object({
     email: z.union([z.literal(""), z.email("Enter a valid email address.").max(200)]),
     address: line(300, "Address"),
@@ -173,6 +218,7 @@ export const defaultContent: Content = {
       { id: "process", question: "What happens after I apply?", answer: "[Add answer]" },
     ],
   },
+  founders: { visible: false, title: "Founding members", people: [] },
   contact: {
     email: "",
     address: "New York, NY",

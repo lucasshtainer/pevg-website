@@ -15,6 +15,20 @@
       "when": 1798315682253,
       "tag": "0001_images",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798489325261,
+      "tag": "0002_tabs",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798490530789,
+      "tag": "0003_team",
+      "breakpoints": true
     }
   ]
 }

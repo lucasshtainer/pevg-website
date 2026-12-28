@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
-import { ApiError, api, newUuid, storeImage, useUnsavedWarning } from "./client";
+import { ApiError, api, newUuid, storeImages, useUnsavedWarning } from "./client";
 import { buttons } from "./fields";
 
 type Set<T> = <K extends keyof T>(key: K, value: T[K]) => void;
@@ -11,7 +11,6 @@ export function Editor<T extends object>({
   initial,
   path,
   version: loadedVersion,
-  imageKey,
   backTo,
   children,
   aside,
@@ -20,8 +19,6 @@ export function Editor<T extends object>({
   path: string;
   /** When this copy was last saved. Lets the server refuse to overwrite newer work. */
   version?: string;
-  /** The field that holds a picture, if there is one. */
-  imageKey?: keyof T & string;
   /** Where to go after a new item is created. */
   backTo?: (value: T) => string;
   children: (value: T, set: Set<T>, errors: Record<string, string>) => ReactNode;
@@ -33,6 +30,7 @@ export function Editor<T extends object>({
   const [saved, setSaved] = useState(initial);
   const [version, setVersion] = useState(loadedVersion);
   const [createId] = useState(newUuid);
+  const stored = useRef(new Map<string, string>());
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -50,16 +48,12 @@ export function Editor<T extends object>({
     setState("saving");
     setErrors({});
     try {
-      let next = value;
-      if (imageKey) {
-        const url = await storeImage(String(value[imageKey]));
-        next = { ...value, [imageKey]: url };
-        // Keep the stored address, so trying again after an error does not upload twice.
-        setValue((v) => (v[imageKey] === value[imageKey] ? { ...v, [imageKey]: url } : v));
-      }
+      const next = await storeImages(value, stored.current);
       const result = await api<{ version: string }>(path, "PUT", backTo ? { ...next, createId } : { ...next, version });
       setVersion(result.version);
       setSaved(next);
+      // Show the stored pictures, unless something was typed while saving.
+      setValue((v) => (v === value ? next : v));
       if (backTo) {
         // Stays in "saving" until the list opens, so a second click cannot add it twice.
         router.replace(backTo(next));

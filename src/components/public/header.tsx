@@ -1,17 +1,27 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import logo from "@/assets/logo-small.webp";
 import { type SyntheticEvent, useCallback, useEffect, useRef } from "react";
 
-const links = [
-  ["/about", "About"],
-  ["/board", "Board"],
-  ["/events", "Events"],
-  ["/speakers", "Speakers"],
-  ["/contact", "Contact"],
-] as const;
+export type NavTab = { slug: string; label: string; button: boolean };
 
-export function Header() {
+// Many or long tab names need more room, so the full menu waits for a wider screen.
+const layouts = {
+  md: { bar: "md:flex", menu: "md:hidden" },
+  lg: { bar: "lg:flex", menu: "lg:hidden" },
+  xl: { bar: "xl:flex", menu: "xl:hidden" },
+  never: { bar: "", menu: "" },
+};
+const fits = (tabs: NavTab[]) => {
+  const width = tabs.reduce((sum, t) => sum + t.label.length * 9.5 + 32, 190);
+  return layouts[width < 690 ? "md" : width < 930 ? "lg" : width < 1180 ? "xl" : "never"];
+};
+
+export function Header({ tabs }: { tabs: NavTab[] }) {
+  const links = tabs.filter((t) => !t.button).map((t) => [`/${t.slug}`, t.label] as const);
+  const button = tabs.find((t) => t.button);
+  const layout = fits(tabs);
   const path = usePathname();
   const menu = useRef<HTMLDetailsElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -35,7 +45,7 @@ export function Header() {
     void document.fonts.ready.then(rest);
     window.addEventListener("resize", rest);
     return () => window.removeEventListener("resize", rest);
-  }, [path, rest]);
+  }, [path, rest, tabs]);
 
   useEffect(() => {
     const el = menu.current;
@@ -61,18 +71,19 @@ export function Header() {
         Skip to content
       </a>
       <div className="wrap flex h-16 items-center justify-between lg:h-[4.5rem]">
-        <Link href="/" className="py-2 text-[1.625rem] leading-none font-semibold tracking-[-0.04em] text-navy" aria-label="PEVG home">
-          PEVG
+        <Link href="/" className="flex items-center" aria-label="PEVG home">
+          {/* eslint-disable-next-line @next/next/no-img-element -- already small, and needed at once */}
+          <img src={logo.src} alt="" width={logo.width} height={logo.height} className="h-12 w-auto lg:h-14" />
         </Link>
-        <nav ref={nav} aria-label="Main" className="relative hidden items-center gap-8 md:flex" onPointerOver={onLink} onPointerLeave={rest} onFocus={onLink} onBlur={rest}>
+        <nav ref={nav} aria-label="Main" className={`relative hidden items-center gap-8 ${layout.bar}`} onPointerOver={onLink} onPointerLeave={rest} onFocus={onLink} onBlur={rest}>
           {links.map(([href, label]) => (
             <Link key={href} href={href} aria-current={current(href)} className="nav-link ink-link py-2 !text-navy">{label}</Link>
           ))}
           <span ref={glide} className="glide" />
-          <Link href="/recruiting" aria-current={current("/recruiting")} className={recruiting}><span>Recruiting</span></Link>
+          {button && <Link href={`/${button.slug}`} aria-current={current(`/${button.slug}`)} className={recruiting}><span>{button.label}</span></Link>}
         </nav>
         {/* details works without JavaScript */}
-        <details ref={menu} className="group/menu md:hidden" onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && close()}>
+        <details ref={menu} className={`group/menu ${layout.menu}`} onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && close()}>
           <summary className="flex h-11 cursor-pointer list-none items-center px-2 font-medium text-navy [&::-webkit-details-marker]:hidden">
             <span className="group-open/menu:hidden">Menu</span>
             <span className="hidden group-open/menu:inline">Close</span>
@@ -85,7 +96,7 @@ export function Header() {
                 </li>
               ))}
             </ul>
-            <Link href="/recruiting" className={`${recruiting} mt-6 block py-4 text-center text-lg`}><span>Recruiting</span></Link>
+            {button && <Link href={`/${button.slug}`} className={`${recruiting} mt-6 block py-4 text-center text-lg`}><span>{button.label}</span></Link>}
           </nav>
         </details>
       </div>

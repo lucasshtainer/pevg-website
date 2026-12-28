@@ -77,6 +77,8 @@ This logs everyone out. After five wrong passwords, a visitor has to wait 15 min
 
 ## Using the admin panel
 
+- **Tabs and pages** controls the menu. Add your own pages, rename or reorder tabs, and choose each page's color, drawing or picture. Hiding a tab takes its page off the site and keeps everything in it.
+- **Hide** beside a person takes them off the site and keeps them in the list. **Team** holds the board and the analysts. **Founding members** is a list of names beside the board, with its own switch to show or hide it.
 - Saved changes appear on the public site right away.
 - Drag people by the dots to reorder them, or use the arrows.
 - Uncheck **Show on the site** to hide a person, or **Published** to turn an event back into a draft.

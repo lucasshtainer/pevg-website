@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { boardInput, defaultContent, type SectionKey, sections } from "../src/lib/content";
+import { boardInput, defaultContent, type SectionKey, sections, tabInput } from "../src/lib/content";
 import { fitHeadline } from "../src/lib/headline";
+import { builtInTabs, takenSlugs } from "../src/lib/tabs";
 
-const person = { name: "A", position: "B", school: "", classYear: "", bio: "", linkedin: "", photoUrl: "", visible: true };
+const person = { name: "A", team: "board", email: "", position: "B", school: "", classYear: "", bio: "", linkedin: "", photoUrl: "", visible: true };
 
 test("the default content passes its own rules", () => {
   for (const key of Object.keys(sections) as SectionKey[]) sections[key].parse(defaultContent[key]);
@@ -30,4 +31,31 @@ test("the headline keeps every word and stays readable", () => {
     assert.equal(fit.lines.join(" "), text);
     assert.ok(fit.lines.length <= 3 && fit.wide <= 15 && fit.phone >= 7);
   }
+});
+
+test("the built-in tabs pass the rules for tabs, and their addresses are taken", () => {
+  for (const t of builtInTabs) {
+    tabInput.parse({ label: t.label, heading: "", tone: "blue", art: t.art, imageUrl: "", visible: true, blocks: [] });
+    assert.ok(takenSlugs.includes(t.kind));
+  }
+});
+
+test("a tab only accepts known styles, stored pictures and safe links", () => {
+  const tab = { label: "New board", heading: "", tone: "navy", art: "none", imageUrl: "", visible: true, blocks: [] as unknown[] };
+  const block = (patch: object) => ({ ...tab, blocks: [{ id: "a", title: "", text: "", imageUrl: "", people: [{ id: "b", name: "A", detail: "", photoUrl: "", linkedin: "", ...patch }] }] });
+  assert.equal(tabInput.safeParse(tab).success, true);
+  assert.equal(tabInput.safeParse({ ...tab, label: " " }).success, false);
+  assert.equal(tabInput.safeParse({ ...tab, tone: "red" }).success, false);
+  assert.equal(tabInput.safeParse(block({})).success, true);
+  assert.equal(tabInput.safeParse(block({ linkedin: "javascript:alert(1)" })).success, false);
+  assert.equal(tabInput.safeParse(block({ photoUrl: "https://example.com/a.jpg" })).success, false);
+});
+
+test("board members need a position, analysts do not, and emails are checked", () => {
+  const ok = (patch: object) => boardInput.safeParse({ ...person, ...patch }).success;
+  assert.equal(ok({ position: "" }), false);
+  assert.equal(ok({ position: "", team: "analysts" }), true);
+  assert.equal(ok({ team: "other" }), false);
+  assert.equal(ok({ email: "name@example.com" }), true);
+  assert.equal(ok({ email: "javascript:x" }), false);
 });

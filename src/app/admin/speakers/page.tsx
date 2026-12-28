@@ -17,7 +17,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             name: s.name,
             detail: [s.title, s.firm].filter(Boolean).join(", "),
             photoUrl: s.photoUrl,
-            tags: [...(s.visible ? [] : ["Hidden"]), ...(s.featured ? ["On the home page"] : [])],
+            visible: s.visible,
+            tags: [...(s.visible ? [] : ["Hidden on the site"]), ...(s.featured ? ["On the home page"] : [])],
           }))}
         />
       ) : (

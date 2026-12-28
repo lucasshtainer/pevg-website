@@ -1,18 +1,14 @@
-import type { Metadata } from "next";
 import { Button, PageTop, Prose, Split } from "@/components/public/ui";
-import { getContent } from "@/server/data";
+import { getContent, requireTab, tabMetadata } from "@/server/data";
 
-export const metadata: Metadata = {
-  title: "Recruiting",
-  description: "How to join PEVG: timeline, weekly time commitment and common questions.",
-  alternates: { canonical: "/recruiting" },
-};
+export const generateMetadata = () => tabMetadata("recruiting", "How to join PEVG: timeline, weekly time commitment and common questions.");
 
 export default async function Recruiting() {
+  const tab = await requireTab("recruiting");
   const { recruiting: r } = await getContent();
   return (
     <>
-      <PageTop title="Recruiting" view="walk" />
+      <PageTop tab={tab} />
       <section className="on-navy bg-navy text-white">
         <div className="wrap flex flex-wrap items-center justify-between gap-x-10 gap-y-6 py-8 sm:py-10">
           <p className="font-sans text-[clamp(1.375rem,1.2rem+0.9vw,2rem)] leading-tight font-medium tracking-[-0.02em]">
