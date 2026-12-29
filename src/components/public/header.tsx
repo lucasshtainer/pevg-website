@@ -73,7 +73,7 @@ export function Header({ tabs }: { tabs: NavTab[] }) {
       <div className="wrap flex h-16 items-center justify-between lg:h-[4.5rem]">
         <Link href="/" className="flex items-center" aria-label="PEVG home">
           {/* eslint-disable-next-line @next/next/no-img-element -- already small, and needed at once */}
-          <img src={logo.src} alt="" width={logo.width} height={logo.height} className="h-12 w-auto lg:h-14" />
+          <img src={logo.src} alt="" width={logo.width} height={logo.height} className="site-logo h-12 w-auto lg:h-14" />
         </Link>
         <nav ref={nav} aria-label="Main" className={`relative hidden items-center gap-8 ${layout.bar}`} onPointerOver={onLink} onPointerLeave={rest} onFocus={onLink} onBlur={rest}>
           {links.map(([href, label]) => (

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { PersonForm } from "@/components/admin/forms";
 import { Shell } from "@/components/admin/shell";
+import { teams } from "@/lib/tabs";
 import { requireAdminPage } from "@/server/auth";
 import { getBoard } from "@/server/data";
 
@@ -11,7 +12,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (row === undefined) notFound();
   const team = (row?.team ?? asked) === "analysts" ? "analysts" : "board";
   return (
-    <Shell title={row ? row.name : team === "analysts" ? "Add analyst" : "Add board member"} back={["/admin/team", "Whole team"]}>
+    <Shell title={row ? row.name : team === "analysts" ? "Add analyst" : "Add board member"} page="board" at={`/admin/team/${team}`} back={[`/admin/team/${team}`, teams[team]]}>
       <PersonForm
         key={row?.id ?? team}
         kind="board"

@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import logo from "@/assets/logo.webp";
 import { SEEN_KEY } from "./opening-script";
+import { drawHeadline, skylineLayers } from "./page-picture";
 
 declare global {
   interface Window {
@@ -59,52 +60,16 @@ function pick<T>(items: T[], count: number): T[] {
 function headlineSpots(): Spot[] {
   const h1 = document.querySelector<HTMLElement>("#headline");
   if (!h1) return [];
-  const style = getComputedStyle(h1);
   const box = h1.getBoundingClientRect();
-  // Ask the browser where every letter is, so wrapped phone headlines match too.
-  const letters: { char: string; x: number; y: number }[] = [];
-  const range = document.createRange();
-  const texts = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
-  while (texts.nextNode()) {
-    const node = texts.currentNode as Text;
-    for (let i = 0; i < node.length; i++) {
-      range.setStart(node, i);
-      range.setEnd(node, i + 1);
-      const r = range.getBoundingClientRect();
-      if (r.width && node.data[i]!.trim()) letters.push({ char: node.data[i]!, x: r.left - box.left, y: r.top + r.height / 2 - box.top });
-    }
-  }
   const pad = 20;
-  return sample(box.width + pad * 2, box.height + pad * 2, 2, (g) => {
-    g.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    g.textBaseline = "alphabetic";
-    const m = g.measureText("x");
-    const drop = (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
-    for (const l of letters) g.fillText(l.char, l.x + pad, l.y + drop + pad);
-  }).map((p) => ({ x: p.x + box.left - pad, y: p.y + box.top - pad, color: 0 }));
+  return sample(box.width + pad * 2, box.height + pad * 2, 2, (g) => drawHeadline(g, pad - box.left, pad - box.top)).map((p) => ({ x: p.x + box.left - pad, y: p.y + box.top - pad, color: 0 }));
 }
 
-/** Every layer of the drawing as a picture, in order. Moving figures are left out: they appear on landing. */
 async function skylineSpots(): Promise<Spot[]> {
   const area = document.getElementById("skyline");
   if (!area) return [];
   const box = area.getBoundingClientRect();
-  const style = getComputedStyle(area);
-  const layers = await Promise.all(
-    [...area.querySelectorAll<SVGElement>(".layer:not(.is-life)")].map(async (svg) => {
-      const at = svg.getBoundingClientRect();
-      const copy = svg.cloneNode(true) as SVGElement;
-      copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-      copy.setAttribute("width", String(at.width));
-      copy.setAttribute("height", String(at.height));
-      copy.querySelectorAll(".lights-far").forEach((el) => el.remove());
-      const text = new XMLSerializer().serializeToString(copy).replace(/var\((--[a-z-]+)\)/g, (_, name) => style.getPropertyValue(name).trim());
-      const image = new Image();
-      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
-      await image.decode();
-      return { image, at };
-    }),
-  );
+  const layers = await skylineLayers();
   return sample(box.width, box.height, 2, (g) => {
     for (const { image, at } of layers) g.drawImage(image, at.left - box.left, at.top - box.top, at.width, at.height);
   }).map((p) => ({

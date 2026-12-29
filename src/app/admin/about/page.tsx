@@ -6,7 +6,7 @@ import { getContent, getSectionVersion } from "@/server/data";
 export default async function Page() {
   await requireAdminPage();
   return (
-    <Shell title="About page">
+    <Shell title="About" page="about">
       <AboutForm initial={(await getContent()).about} version={await getSectionVersion("about")} />
     </Shell>
   );

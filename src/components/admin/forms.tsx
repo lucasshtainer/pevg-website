@@ -1,12 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
-import type { Block, Content } from "@/lib/content";
+import { type ReactNode, useRef, useState } from "react";
+import type { Block, Content, OpeningStyle } from "@/lib/content";
+import { parseNames } from "@/lib/names";
 import { type Art, arts, type TeamKey, teams, type Tone, tones } from "@/lib/tabs";
 import { newId } from "./client";
 import { DeleteButton } from "./confirm";
 import { Editor } from "./editor";
-import { buttons, Check, Group, LongField, TextField } from "./fields";
+import { Check, Group, LongField, TextField } from "./fields";
+import { buttons } from "./styles";
 import { ImageField } from "./image-field";
 import { ArtPicker, TonePicker } from "./pickers";
 import { SortableList } from "./sortable";
@@ -30,10 +32,10 @@ export type PersonValue = {
   featured?: boolean;
 };
 
-/** The Team page keeps its people in the "board" collection. */
-const listOf = (collection: string) => `/admin/${collection === "board" ? "team" : collection}`;
+/** The Team page keeps its people in the "board" collection, with a list for each group. */
+const listOf = (collection: string, team?: TeamKey) => `/admin/${collection === "board" ? `team/${team ?? "board"}` : collection}`;
 
-function useDelete(collection: string, id: string | undefined, name: string) {
+function useDelete(collection: string, id: string | undefined, name: string, team?: TeamKey) {
   const router = useRouter();
   if (!id) return null;
   return (
@@ -41,7 +43,7 @@ function useDelete(collection: string, id: string | undefined, name: string) {
       path={`${collection}?id=${id}`}
       name={name}
       onDeleted={() => {
-        router.push(`${listOf(collection)}?done=deleted`);
+        router.push(`${listOf(collection, team)}?done=deleted`);
         router.refresh();
       }}
     />
@@ -49,9 +51,9 @@ function useDelete(collection: string, id: string | undefined, name: string) {
 }
 
 export function PersonForm({ kind, initial, version }: { kind: "board" | "speakers"; initial: PersonValue; version?: string }) {
-  const remove = useDelete(kind, initial.id, initial.name);
+  const remove = useDelete(kind, initial.id, initial.name, initial.team);
   return (
-    <Editor initial={initial} path={kind} version={version} backTo={initial.id ? undefined : () => `${listOf(kind)}?done=added`} aside={remove}>
+    <Editor initial={initial} path={kind} version={version} backTo={initial.id ? undefined : (v) => `${listOf(kind, v.team)}?done=${v.visible ? "added" : "hidden"}`} aside={remove}>
       {(v, set, err) => (
         <>
           <TextField label="Name" required max={80} value={v.name} onChange={(x) => set("name", x)} error={err.name} />
@@ -148,6 +150,110 @@ export function EventForm({ initial, version, people }: { initial: EventValue; v
   );
 }
 
+/** Keeps the keyboard in the right place when a row is added or removed. */
+function useRowFocus() {
+  const box = useRef<HTMLDivElement>(null);
+  const rows = () => box.current?.querySelector(":scope > ol")?.children ?? [];
+  return {
+    box,
+    focusAdded: () => requestAnimationFrame(() => [...rows()].at(-1)?.querySelector<HTMLElement>("input, textarea")?.focus()),
+    focusAfterRemove: (index: number) =>
+      requestAnimationFrame(() => {
+        const row = [...rows()].at(Math.min(index, rows().length - 1));
+        const target = row ? [...row.querySelectorAll<HTMLElement>("[data-remove]")].at(-1) : box.current?.querySelector<HTMLElement>(":scope [data-add]");
+        target?.focus();
+      }),
+  };
+}
+
+const small = "block w-full min-w-0 rounded-sm border border-[#8593a6] bg-white px-3 py-2 text-base text-navy placeholder:text-[#64748b] aria-invalid:border-danger";
+
+function SmallField({ label, value, max, error, onChange }: { label: string; value: string; max?: number; error?: string; onChange: (v: string) => void }) {
+  return (
+    <div className="min-w-0">
+      <input aria-label={label} placeholder={label} value={value} maxLength={max} autoComplete="off" aria-invalid={!!error} onChange={(e) => onChange(e.target.value)} className={small} />
+      {error && <p className="mt-1 text-sm font-medium text-danger">{error}</p>}
+    </div>
+  );
+}
+
+type Named = { id: string; name: string; linkedin: string };
+
+/** A long list of names, with one short row for each person and a way to paste many at once. */
+function NameRows<T extends Named>({ people, max, blank, errors, onChange, more }: { people: T[]; max: number; blank: () => T; errors: Record<string, string>; onChange: (people: T[]) => void; more?: (item: T, edit: (patch: Partial<T>) => void, index: number) => ReactNode }) {
+  const { box, focusAdded, focusAfterRemove } = useRowFocus();
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [note, setNote] = useState("");
+
+  const addPasted = () => {
+    const known = new Set(people.map((p) => p.name.trim().toLowerCase()));
+    const found = parseNames(pasted);
+    const fresh = found.filter((p) => !known.has(p.name.toLowerCase()) && known.add(p.name.toLowerCase()));
+    const added = fresh.slice(0, max - people.length);
+    onChange([...people.filter((p) => p.name.trim() || p.linkedin.trim()), ...added.map((p) => ({ ...blank(), ...p }))]);
+    const left = fresh.length - added.length;
+    const double = found.length - fresh.length;
+    setNote([`${added.length} added. Check them, then save.`, double ? `${double} already in the list.` : "", left ? `${left} did not fit. The list holds ${max}.` : ""].filter(Boolean).join(" "));
+    setPasted("");
+    setPasting(false);
+  };
+
+  return (
+    <div ref={box}>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 className="text-xl font-medium text-navy">Names</h2>
+        <p className="text-base text-muted">{people.length === 1 ? "1 person" : `${people.length} people`}</p>
+        <p className="w-full text-base text-muted">A LinkedIn link is optional. It turns the name into a link.</p>
+      </div>
+      {people.length > 0 && (
+        <SortableList items={people} label={(p) => p.name || "Untitled person"} onChange={onChange}>
+          {(p, i) => {
+            const edit = (patch: Partial<T>) => onChange(people.map((x) => (x.id === p.id ? { ...x, ...patch } : x)));
+            return (
+              <div className="grid items-start gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <SmallField label="Name" max={80} value={p.name} error={errors[`people.${i}.name`]} onChange={(name) => edit({ name } as Partial<T>)} />
+                <SmallField label="LinkedIn link" value={p.linkedin} error={errors[`people.${i}.linkedin`]} onChange={(linkedin) => edit({ linkedin } as Partial<T>)} />
+                <button
+                  type="button"
+                  data-remove
+                  className={`${buttons.quiet} justify-self-start sm:order-none ${more ? "order-last" : ""}`}
+                  aria-label={`Remove ${p.name || "untitled person"}`}
+                  onClick={() => {
+                    if ((p.name || p.linkedin) && !window.confirm(`Remove ${p.name || "this person"}? They leave the site when you save.`)) return;
+                    onChange(people.filter((x) => x.id !== p.id));
+                    focusAfterRemove(i);
+                  }}
+                >
+                  Remove
+                </button>
+                {more?.(p, edit, i)}
+              </div>
+            );
+          }}
+        </SortableList>
+      )}
+      <p role="status" className="mt-3 text-sm font-medium text-muted">{note}</p>
+      {pasting ? (
+        <div className="mt-3 border-l-4 border-columbia pl-4">
+          <LongField label="Names to add" required rows={6} max={20000} hint="Put each person on their own line. You can add a LinkedIn link after the name." value={pasted} onChange={setPasted} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={buttons.main} disabled={!pasted.trim()} onClick={addPasted}>Add these names</button>
+            <button type="button" className={buttons.plain} onClick={() => setPasting(false)}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        people.length < max && (
+          <div className="mt-1 flex flex-wrap gap-2">
+            <button type="button" data-add className={buttons.plain} onClick={() => { onChange([...people, blank()]); setNote(""); focusAdded(); }}>Add person</button>
+            <button type="button" className={buttons.plain} onClick={() => { setPasting(true); setNote(""); }}>Paste a list</button>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
 /** Add, remove and reorder a list of small items inside a form. */
 function Repeater<T extends { id: string }>({
   items,
@@ -168,8 +274,9 @@ function Repeater<T extends { id: string }>({
   name: (item: T) => string;
   children: (item: T, edit: (patch: Partial<T>) => void, index: number) => ReactNode;
 }) {
+  const { box, focusAdded, focusAfterRemove } = useRowFocus();
   return (
-    <div>
+    <div ref={box}>
       {items.length > 0 && (
         <SortableList items={items} label={(x) => name(x) || `Untitled ${noun}`} onChange={onChange}>
           {(item, i) => (
@@ -177,10 +284,13 @@ function Repeater<T extends { id: string }>({
               {children(item, (patch) => onChange(items.map((x) => (x.id === item.id ? { ...x, ...patch } : x))), i)}
               <button
                 type="button"
+                data-remove
                 className="min-h-11 font-medium text-danger underline underline-offset-4"
                 aria-label={`Remove ${name(item) || `untitled ${noun}`}`}
                 onClick={() => {
-                  if (window.confirm(`Remove this ${noun}? It leaves the site when you save.`)) onChange(items.filter((x) => x.id !== item.id));
+                  if (!window.confirm(`Remove this ${noun}? It leaves the site when you save.`)) return;
+                  onChange(items.filter((x) => x.id !== item.id));
+                  focusAfterRemove(i);
                 }}
               >
                 Remove
@@ -190,7 +300,7 @@ function Repeater<T extends { id: string }>({
         </SortableList>
       )}
       {items.length < max && (
-        <button type="button" className={`${buttons.plain} mt-4`} onClick={() => onChange([...items, blank()])}>
+        <button type="button" data-add className={`${buttons.plain} mt-4`} onClick={() => { onChange([...items, blank()]); focusAdded(); }}>
           {addLabel}
         </button>
       )}
@@ -198,6 +308,13 @@ function Repeater<T extends { id: string }>({
   );
 }
 
+const openings: [OpeningStyle, string, string][] = [
+  ["chart", "Climbing chart", "The logo, face on. Scrolling draws a chart line that climbs, then the screen splits along it."],
+  ["zoom", "Expanding logo", "The logo, face on. Scrolling expands it outward until the page opens through the eye."],
+  ["scatter", "Scatter", "A blue screen. On the first click or scroll, the logo breaks into dots that draw the page."],
+  ["logo", "Logo strips", "Strips of the logo slide together, then the logo moves into the menu. It plays by itself."],
+  ["paint", "Paintbrush", "A small brush stands in the logo. Scrolling stirs it, and the logo swirls out into the headline and the drawing."],
+];
 const corners = ["Top left", "Top right", "Bottom left", "Bottom right"];
 
 export function HomeForm({ initial, version }: { initial: Content["home"]; version?: string }) {
@@ -207,9 +324,23 @@ export function HomeForm({ initial, version }: { initial: Content["home"]; versi
         <>
           <TextField label="Headline" required max={90} hint="It resizes to fill the page. Short headlines look largest." value={v.headline} onChange={(x) => set("headline", x)} error={err.headline} />
           <LongField label="Introduction" max={600} value={v.intro} onChange={(x) => set("intro", x)} error={err.intro} />
-          <Group title="Opening animation" hint="The blue screen a visitor sees once per visit, before the home page.">
+          <Group title="Opening animation" hint="What a visitor sees once per visit, before the home page.">
             <Check label="Play the opening animation" checked={v.openingEnabled} onChange={(x) => set("openingEnabled", x)} />
-            <div className="grid gap-5 sm:grid-cols-2">
+            <fieldset>
+              <legend className="font-medium text-navy">Which one</legend>
+              <div className="mt-1 divide-y divide-line border-y border-line">
+                {openings.map(([key, name, about]) => (
+                  <div key={key} className="flex flex-wrap items-center justify-between gap-x-4 py-2">
+                    <label className="flex min-w-0 flex-1 basis-64 cursor-pointer items-start gap-3 py-1">
+                      <input type="radio" name="opening" className="mt-0.5 size-5 shrink-0 accent-navy" checked={v.openingStyle === key} onChange={() => set("openingStyle", key)} />
+                      <span><span className="font-medium text-navy">{name}</span><span className="block text-sm text-muted">{about}</span></span>
+                    </label>
+                    <a href={`/?opening=${key}`} target="_blank" rel="noopener" className="py-2 font-medium text-mid underline underline-offset-4 hover:no-underline" aria-label={`Try the opening: ${name}`}>Try it</a>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+            {v.openingStyle === "scatter" && <div className="grid gap-5 sm:grid-cols-2">
               {v.cornerLabels.map((text, i) => (
                 <TextField
                   key={corners[i]}
@@ -220,7 +351,7 @@ export function HomeForm({ initial, version }: { initial: Content["home"]; versi
                   error={err[`cornerLabels.${i}`]}
                 />
               ))}
-            </div>
+            </div>}
           </Group>
           <Group title="Member journey" hint="A member's path through the club, drawn as visitors scroll. It always has five stages.">
             <TextField label="Heading" required max={80} value={v.journeyTitle} onChange={(x) => set("journeyTitle", x)} error={err.journeyTitle} />
@@ -309,47 +440,63 @@ export function ContactForm({ initial, version }: { initial: Content["contact"];
     <Editor initial={initial} path="settings/contact" version={version}>
       {(v, set, err) => (
         <>
-          <p className="text-muted">Anything you leave empty is hidden on the site.</p>
+          <p className="text-muted">Anything you leave empty is hidden on the site. The email address and social links also show in the footer.</p>
           <TextField label="Email" type="email" value={v.email} onChange={(x) => set("email", x)} error={err.email} />
           <LongField label="Address" rows={3} max={300} value={v.address} onChange={(x) => set("address", x)} error={err.address} />
           <TextField label="Instagram" type="url" value={v.instagram} onChange={(x) => set("instagram", x)} error={err.instagram} placeholder="https://www.instagram.com/..." />
           <TextField label="LinkedIn" type="url" value={v.linkedin} onChange={(x) => set("linkedin", x)} error={err.linkedin} placeholder="https://www.linkedin.com/company/..." />
-          <LongField label="Disclaimer" hint="Shown at the bottom of every page." max={800} value={v.disclaimer} onChange={(x) => set("disclaimer", x)} error={err.disclaimer} />
         </>
       )}
     </Editor>
   );
 }
 
-export function FoundersForm({ initial, version }: { initial: Content["founders"]; version?: string }) {
+/** The footer's text is saved together with the contact details. */
+export function FooterForm({ initial, version }: { initial: Content["contact"]; version?: string }) {
   return (
-    <Editor initial={initial} path="settings/founders" version={version}>
+    <Editor initial={initial} path="settings/contact" version={version}>
+      {(v, set, err) => (
+        <LongField label="Disclaimer" hint="Shown at the bottom of every page. The email address and social links there come from Contact." max={800} value={v.disclaimer} onChange={(x) => set("disclaimer", x)} error={err.disclaimer} />
+      )}
+    </Editor>
+  );
+}
+
+export function FoundersForm({ initial, version, hidden }: { initial: Content["founders"]; version?: string; hidden: boolean }) {
+  return (
+    <Editor initial={initial} path="settings/founders" version={version} part={{ id: "founders", hidden }}>
       {(v, set, err) => (
         <>
-          <p className="text-muted">Shown beside the board on the Team page as a list of names, without photos.</p>
-          <Check label="Show this section on the site" hint="While this is off, you can still add and edit names here." checked={v.visible} onChange={(x) => set("visible", x)} />
+          <p className="text-muted">A list of names beside the board, without photos.</p>
           <TextField label="Heading" required max={60} value={v.title} onChange={(x) => set("title", x)} error={err.title} />
-          <Repeater
-            items={v.people}
+          <NameRows
+            people={v.people}
             onChange={(x) => set("people", x)}
             blank={() => ({ id: newId(), name: "", school: "", classYear: "", linkedin: "", visible: true })}
             max={60}
-            addLabel="Add founding member"
-            noun="founding member"
-            name={(x) => x.name}
-          >
-            {(item, edit, i) => (
+            errors={err}
+            more={(p, edit, i) => (
               <>
-                <TextField label="Name" required max={80} value={item.name} onChange={(name) => edit({ name })} error={err[`people.${i}.name`]} />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField label="School" max={80} hint="Such as CC or SEAS" value={item.school} onChange={(school) => edit({ school })} error={err[`people.${i}.school`]} />
-                  <TextField label="Class year" max={20} hint="Such as '26" value={item.classYear} onChange={(classYear) => edit({ classYear })} error={err[`people.${i}.classYear`]} />
-                </div>
-                <TextField label="LinkedIn" type="url" hint="Turns the name into a link." value={item.linkedin} onChange={(linkedin) => edit({ linkedin })} error={err[`people.${i}.linkedin`]} placeholder="https://www.linkedin.com/in/..." />
-                <Check label="Show on the site" checked={item.visible} onChange={(visible) => edit({ visible })} />
+                <SmallField label="School, such as CC" max={80} value={p.school} error={err[`people.${i}.school`]} onChange={(school) => edit({ school })} />
+                <SmallField label="Class year" max={20} value={p.classYear} error={err[`people.${i}.classYear`]} onChange={(classYear) => edit({ classYear })} />
+                <Check label="Show" checked={p.visible} onChange={(visible) => edit({ visible })} />
               </>
             )}
-          </Repeater>
+          />
+        </>
+      )}
+    </Editor>
+  );
+}
+
+export function OperatingForm({ initial, version, hidden }: { initial: Content["operating"]; version?: string; hidden: boolean }) {
+  return (
+    <Editor initial={initial} path="settings/operating" version={version} part={{ id: "operating", hidden }}>
+      {(v, set, err) => (
+        <>
+          <p className="text-muted">People who come to meetings but are not members of the club. Shown beside the board, below the founding members.</p>
+          <TextField label="Heading" required max={60} value={v.title} onChange={(x) => set("title", x)} error={err.title} />
+          <NameRows people={v.people} onChange={(x) => set("people", x)} blank={() => ({ id: newId(), name: "", linkedin: "" })} max={200} errors={err} />
         </>
       )}
     </Editor>
@@ -361,7 +508,7 @@ export type TabValue = { id?: string; label: string; heading: string; tone: Tone
 export function TabForm({ initial, version, custom }: { initial: TabValue; version?: string; custom: boolean }) {
   const remove = useDelete("tabs", custom ? initial.id : undefined, initial.label);
   return (
-    <Editor initial={initial} path="tabs" version={version} backTo={initial.id ? undefined : () => "/admin/tabs?done=added"} aside={remove}>
+    <Editor initial={initial} path="tabs" version={version} backTo={initial.id ? undefined : (v) => `/admin/tabs?done=${v.visible ? "added" : "hidden"}`} aside={remove}>
       {(v, set, err) => (
         <>
           <div className="grid gap-5 sm:grid-cols-2">

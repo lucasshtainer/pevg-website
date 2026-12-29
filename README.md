@@ -77,8 +77,11 @@ This logs everyone out. After five wrong passwords, a visitor has to wait 15 min
 
 ## Using the admin panel
 
-- **Tabs and pages** controls the menu. Add your own pages, rename or reorder tabs, and choose each page's color, drawing or picture. Hiding a tab takes its page off the site and keeps everything in it.
-- **Hide** beside a person takes them off the site and keeps them in the list. **Team** holds the board and the analysts. **Founding members** is a list of names beside the board, with its own switch to show or hide it.
+- The menu on the left follows the site: a tab for each page, with its parts inside. Anything visitors cannot see is marked **Hidden**.
+- **Name and look**, inside each page, changes its name in the menu, its color, and its drawing or picture. **Menu order** reorders and hides pages. Hiding a page takes it off the site and keeps everything in it.
+- In a list of names, **Paste a list** adds many people at once, one per line.
+- **Hide** beside a person takes them off the site and keeps them in the list. **Team** holds the board and the analysts. **Founding members** is a list of names beside the board, and **Operating body** is a second list below it, for people who come to meetings but are not members. Both start hidden. Each part of the Team page has a button at the top to hide or show it.
+- **Home** has five opening animations to choose from. **Try it** plays one without changing the site.
 - Saved changes appear on the public site right away.
 - Drag people by the dots to reorder them, or use the arrows.
 - Uncheck **Show on the site** to hide a person, or **Published** to turn an event back into a draft.

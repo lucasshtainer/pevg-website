@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
 import { ApiError, api } from "./client";
-import { buttons } from "./fields";
+import { buttons } from "./styles";
 
-export function DeleteButton({ path, name, onDeleted }: { path: string; name: string; onDeleted: () => void }) {
+export function DeleteButton({ path, name, quiet = false, onDeleted }: { path: string; name: string; quiet?: boolean; onDeleted: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -24,7 +24,7 @@ export function DeleteButton({ path, name, onDeleted }: { path: string; name: st
 
   return (
     <>
-      <button type="button" className={buttons.danger} onClick={() => dialog.current?.showModal()} aria-label={`Delete ${name}`}>
+      <button type="button" className={quiet ? buttons.quiet : buttons.danger} onClick={() => dialog.current?.showModal()} aria-label={`Delete ${name}`}>
         Delete
       </button>
       <dialog ref={dialog} className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-sm bg-white p-6 text-ink backdrop:bg-navy/60">

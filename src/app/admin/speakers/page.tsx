@@ -7,7 +7,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   await requireAdminPage();
   const [rows, { done }] = await Promise.all([getSpeakers(), searchParams]);
   return (
-    <Shell title="Speakers" action={<AddLink href="/admin/speakers/new">Add speaker</AddLink>}>
+    <Shell title="Speakers" page="speakers" action={<AddLink href="/admin/speakers/new">Add speaker</AddLink>}>
       <Done what={done} />
       {rows.length ? (
         <PeopleList

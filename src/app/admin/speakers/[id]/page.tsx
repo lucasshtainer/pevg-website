@@ -10,7 +10,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const row = id === "new" ? null : (await getSpeakers()).find((s) => s.id === id);
   if (row === undefined) notFound();
   return (
-    <Shell title={row ? row.name : "Add speaker"} back={["/admin/speakers", "All speakers"]}>
+    <Shell title={row ? row.name : "Add speaker"} page="speakers" back={["/admin/speakers", "All speakers"]}>
       <PersonForm
         kind="speakers"
         version={row?.updatedAt.toISOString()}

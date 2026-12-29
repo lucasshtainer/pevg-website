@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { BoardGrid } from "@/components/public/board-grid";
-import { NameList } from "@/components/public/founders";
+import { NameList } from "@/components/public/names";
 import { PageTop, Prose, Split } from "@/components/public/ui";
 import type { Block } from "@/lib/content";
 import { getVisibleTabs } from "@/server/data";

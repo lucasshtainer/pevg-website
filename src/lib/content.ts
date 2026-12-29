@@ -113,11 +113,16 @@ export const tabInput = z.object({
 });
 export type Block = z.output<typeof tabInput>["blocks"][number];
 
+/** "scatter": the logo breaks into dots that draw the page. "logo": the logo slides together and moves into the menu. "paint": scrolling stirs the logo with a brush until it becomes the page. "zoom": scrolling expands the logo until the page opens through its eye. "chart": scrolling draws a climbing chart, and the screen parts along it. */
+export const openingStyles = ["scatter", "logo", "paint", "zoom", "chart"] as const;
+export type OpeningStyle = (typeof openingStyles)[number];
+
 export const sections = {
   home: z.object({
     headline: required(90, "Headline"),
     intro: line(600, "Introduction"),
     openingEnabled: z.boolean(),
+    openingStyle: z.enum(openingStyles),
     cornerLabels: z.array(line(40, "Corner label")).length(4),
     journeyTitle: required(80, "Member journey heading"),
     journeyStages: z.array(z.object({ name: required(20, "Stage name"), text: line(200, "Stage text") })).length(5),
@@ -160,6 +165,12 @@ export const sections = {
       )
       .max(60, "Add at most 60 people."),
   }),
+  /** People who come to meetings but are not members of the club. */
+  operating: z.object({
+    visible: z.boolean(),
+    title: required(60, "Heading"),
+    people: z.array(z.object({ id: itemId, name: required(80, "Name"), linkedin: link })).max(200, "Add at most 200 people."),
+  }),
   contact: z.object({
     email: z.union([z.literal(""), z.email("Enter a valid email address.").max(200)]),
     address: line(300, "Address"),
@@ -178,6 +189,7 @@ export const defaultContent: Content = {
     intro:
       "The Private Equity & Venture Group is a student club at Columbia University. We study how private companies are found, funded, built and sold, and we learn it together.",
     openingEnabled: true,
+    openingStyle: "chart",
     cornerLabels: ["Private Equity", "Venture Capital", "Columbia University", "New York, NY"],
     journeyTitle: "Your path through PEVG",
     journeyStages: [
@@ -219,6 +231,7 @@ export const defaultContent: Content = {
     ],
   },
   founders: { visible: false, title: "Founding members", people: [] },
+  operating: { visible: false, title: "Operating body", people: [] },
   contact: {
     email: "",
     address: "New York, NY",

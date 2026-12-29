@@ -1,4 +1,3 @@
-import type { Content } from "@/lib/content";
 import { NewTab } from "./ui";
 
 /** People as a plain list, without photos. A name with a LinkedIn address is a link. */
@@ -23,12 +22,12 @@ export function NameList({ people, className = "" }: { people: { id: string; nam
   );
 }
 
-/** Beside the board on wide screens, under it on small ones. */
-export function Founders({ title, people }: { title: string; people: Content["founders"]["people"] }) {
+/** A headed list of names in the column beside the board. */
+export function NameSection({ title, people }: { title: string; people: { id: string; name: string; detail: string; linkedin: string }[] }) {
   return (
-    <aside aria-label={title} className="min-w-0 lg:sticky lg:top-28 lg:self-start" data-reveal>
+    <section aria-label={title} data-reveal>
       <h2 className="title-md border-b border-navy pb-4 wrap-anywhere">{title}</h2>
-      <NameList people={people.map((p) => ({ ...p, detail: [p.school, p.classYear].filter(Boolean).join(" ") }))} className="fade grid sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-1" />
-    </aside>
+      <NameList people={people} className="fade grid sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-1" />
+    </section>
   );
 }

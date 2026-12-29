@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ApiError, api } from "./client";
 import { DeleteButton } from "./confirm";
-import { buttons } from "./fields";
+import { buttons } from "./styles";
 import { SortableList } from "./sortable";
+import { ToggleButton } from "./toggle";
 
 type Row = {
   id: string;
@@ -20,33 +21,8 @@ type Row = {
   fixed?: boolean;
 };
 
-/** Hides something on the site with one click, or shows it again. */
-function HideButton({ collection, row, onDone }: { collection: string; row: Row; onDone: (text: string, bad?: boolean) => void }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      type="button"
-      disabled={busy}
-      className={`${buttons.plain} min-w-20`}
-      aria-label={`${row.visible ? "Hide" : "Show"} ${row.name} on the site`}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await api(collection, "PATCH", { id: row.id, visible: !row.visible });
-          onDone(row.visible ? `${row.name} is now hidden on the site. Nothing was deleted.` : `${row.name} is on the site again.`);
-        } catch (e) {
-          onDone(e instanceof ApiError ? e.message : "This could not be changed. Try again.", true);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      {row.visible ? "Hide" : "Show"}
-    </button>
-  );
-}
-
-export function PeopleList({ collection, rows }: { collection: "board" | "speakers" | "tabs"; rows: Row[] }) {
+/** "last" are ids that always stay at the end and cannot be moved. */
+export function PeopleList({ collection, rows, last = [] }: { collection: "board" | "speakers" | "tabs"; rows: Row[]; last?: string[] }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Row[] | null>(null);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -65,7 +41,7 @@ export function PeopleList({ collection, rows }: { collection: "board" | "speake
       while (waiting.current) {
         const next: Row[] = waiting.current;
         waiting.current = null;
-        await api(`${collection}/order`, "PUT", { ids: next.map((r) => r.id) });
+        await api(`${collection}/order`, "PUT", { ids: [...next.map((r) => r.id), ...last] });
       }
       setNote({ text: "Order saved." });
     } catch (e) {
@@ -86,7 +62,7 @@ export function PeopleList({ collection, rows }: { collection: "board" | "speake
   return (
     <>
       <p role="status" className={`mb-3 min-h-6 text-sm font-medium ${note?.bad ? "text-danger" : "text-muted"}`}>
-        {note?.text ?? "Drag to reorder, or use the arrows. The site uses this order."}
+        {note?.text ?? (rows.length > 1 ? "Drag to reorder, or use the arrows. The site uses this order." : "")}
       </p>
       <SortableList items={shown} label={(r) => r.name} onChange={setDraft} onCommit={saveOrder}>
         {(row) => (
@@ -104,12 +80,13 @@ export function PeopleList({ collection, rows }: { collection: "board" | "speake
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <HideButton collection={collection} row={row} onDone={(text, bad) => { setNote({ text, bad }); router.refresh(); }} />
-              {row.contentHref && <Link href={row.contentHref} className={buttons.plain} aria-label={`Edit the content of ${row.name}`}>Content</Link>}
+              <ToggleButton collection={collection} id={row.id} name={row.name} visible={row.visible} onDone={(text, bad) => setNote({ text, bad })} />
+              {row.contentHref && <Link href={row.contentHref} className={buttons.plain} aria-label={`Edit the content of ${row.name}`}>Edit</Link>}
               <Link href={`/admin/${collection === "board" ? "team" : collection}/${row.id}`} className={buttons.plain} aria-label={row.contentHref ? `Edit the name and style of ${row.name}` : `Edit ${row.name}`}>
-                {row.contentHref ? "Style" : "Edit"}
+                {row.contentHref ? "Name and look" : "Edit"}
               </Link>
               {!row.fixed && <DeleteButton
+                quiet
                 path={`${collection}?id=${row.id}`}
                 name={row.name}
                 onDeleted={() => {

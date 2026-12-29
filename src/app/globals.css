@@ -24,6 +24,10 @@
     scroll-padding-top: 6rem;
     -webkit-text-size-adjust: 100%;
   }
+  /* Keeps the field in use clear of the admin save bar. */
+  html:has(.admin) {
+    scroll-padding-bottom: 7rem;
+  }
   body {
     background: #fff;
     color: var(--color-ink);
@@ -299,6 +303,25 @@
   height: 100%;
   will-change: transform;
 }
+/* The layers lie on top of each other. Only buildings feel the pointer, also through the trees in front. */
+.layer {
+  pointer-events: none;
+}
+.wakes {
+  pointer-events: auto;
+}
+.wakes > path {
+  transition:
+    fill 0.45s ease,
+    stroke 0.45s ease;
+}
+.is-awake {
+  --paper: var(--color-navy);
+  --edge: var(--color-navy);
+}
+.is-awake > path {
+  transition-duration: 0.12s;
+}
 .bird {
   transform-box: fill-box;
   transform-origin: 50% 80%;
@@ -489,6 +512,108 @@
 }
 .opening-land .opening-canvas {
   opacity: 0;
+}
+
+/* The second opening: strips of the logo lock together, then the cover leaves along the same strips. */
+.opening-as-logo .site-logo {
+  visibility: hidden;
+}
+.logo-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.logo-cover > span {
+  flex: 1;
+  margin-bottom: -1px; /* no gaps between strips */
+  background: #fff;
+}
+.logo-cover.is-under > span {
+  background: var(--color-columbia);
+}
+.logo-cover > span {
+  transition: transform 0.62s cubic-bezier(0.7, 0, 0.25, 1) calc(var(--i) * 22ms);
+}
+.logo-cover.is-under > span {
+  transition-delay: calc(110ms + var(--i) * 22ms);
+}
+.opening-fly .logo-cover > span {
+  transform: translateX(calc(var(--side) * 101%));
+}
+.logo-mark {
+  position: relative;
+  height: min(16.875rem, 44svh);
+  transform-origin: 0 0;
+  transition: transform 0.8s cubic-bezier(0.65, 0, 0.2, 1);
+  will-change: transform;
+}
+.logo-strip {
+  position: absolute;
+  inset: calc(var(--i) * 100% / 9) 0 auto;
+  height: calc(100% / 9 + 0.5px);
+  overflow: hidden;
+  transform: translateX(calc(var(--side) * 100vw));
+}
+.logo-strip > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc((100% - 0.5px) * 9);
+  max-width: none;
+  transform: translateY(calc(var(--i) * -100% / 9));
+}
+.opening-run .logo-strip {
+  transform: none;
+  transition: transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 38ms);
+}
+.logo-whole {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+/* The strips give way to one picture just before it moves, so no seams show. */
+.opening-run .logo-whole {
+  opacity: 1;
+  transition: opacity 0.05s linear 1.05s;
+}
+.opening-fly .logo-strip {
+  visibility: hidden;
+}
+
+/* The openings that follow the scrolling: the page is already in place behind them. */
+:is(.opening-as-paint, .opening-as-zoom, .opening-as-chart) .hero-part {
+  opacity: 1;
+}
+.opening-run .paint-sheet,
+:is(.opening-as-paint, .opening-as-zoom, .opening-as-chart):not(.opening-run) .paint-canvas {
+  visibility: hidden;
+}
+.paint-canvas,
+.paint-brush {
+  transition: opacity 0.25s ease;
+}
+.opening-land :is(.paint-canvas, .paint-brush) {
+  opacity: 0;
+}
+.paint-brush {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(50vw, 50vh);
+  will-change: transform;
+}
+.paint-dip {
+  animation: dip 0.7s var(--ease-out-soft) 0.25s both;
+}
+@keyframes dip {
+  from {
+    opacity: 0;
+    transform: translate(46px, -90px);
+  }
 }
 
 /* ---------- Lions ---------- */
@@ -801,6 +926,32 @@
   padding-top: 0.03em;
   padding-bottom: 0.15em;
   will-change: transform;
+}
+/* Windows come on in three handfuls, and fade slowly when the pointer moves on. */
+.neon > path {
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.neon.is-on > path {
+  opacity: 1;
+  transition-duration: 0.12s;
+  animation: neon 0.12s ease backwards;
+}
+.neon.is-on > path:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.neon.is-on > path:nth-child(3) {
+  animation-delay: 0.17s;
+}
+@keyframes neon {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .neon.is-on > path {
+    animation: none;
+  }
 }
 .footer-city {
   position: absolute;

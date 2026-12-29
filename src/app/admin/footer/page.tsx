@@ -1,4 +1,4 @@
-import { FoundersForm } from "@/components/admin/forms";
+import { FooterForm } from "@/components/admin/forms";
 import { Shell } from "@/components/admin/shell";
 import { requireAdminPage } from "@/server/auth";
 import { getContent, getSectionVersion } from "@/server/data";
@@ -6,8 +6,8 @@ import { getContent, getSectionVersion } from "@/server/data";
 export default async function Page() {
   await requireAdminPage();
   return (
-    <Shell title="Founding members">
-      <FoundersForm initial={(await getContent()).founders} version={await getSectionVersion("founders")} />
+    <Shell title="Footer">
+      <FooterForm initial={(await getContent()).contact} version={await getSectionVersion("contact")} />
     </Shell>
   );
 }

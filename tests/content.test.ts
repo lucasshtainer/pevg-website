@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { boardInput, defaultContent, type SectionKey, sections, tabInput } from "../src/lib/content";
 import { fitHeadline } from "../src/lib/headline";
+import { parseNames } from "../src/lib/names";
 import { builtInTabs, takenSlugs } from "../src/lib/tabs";
 
 const person = { name: "A", team: "board", email: "", position: "B", school: "", classYear: "", bio: "", linkedin: "", photoUrl: "", visible: true };
@@ -58,4 +59,21 @@ test("board members need a position, analysts do not, and emails are checked", (
   assert.equal(ok({ team: "other" }), false);
   assert.equal(ok({ email: "name@example.com" }), true);
   assert.equal(ok({ email: "javascript:x" }), false);
+});
+
+test("the operating body starts hidden, and keeps only a name and a safe link", () => {
+  assert.equal(defaultContent.operating.visible, false);
+  const parse = (patch: object) => sections.operating.safeParse({ visible: true, title: "Operating body", people: [{ id: "a", name: "A", linkedin: "", ...patch }] });
+  assert.deepEqual(parse({ linkedin: "linkedin.com/in/a", school: "CC", classYear: "2030" }).data?.people, [{ id: "a", name: "A", linkedin: "https://linkedin.com/in/a" }]);
+  assert.equal(parse({ name: " " }).success, false);
+  assert.equal(parse({ linkedin: "javascript:alert(1)" }).success, false);
+});
+
+test("a pasted list of names is read line by line, with or without links", () => {
+  assert.deepEqual(parseNames("Ana Lee\n\n  2. Bo O'Neil, https://www.linkedin.com/in/bo \r\n- Cy Diaz-Smith (linkedin.com/in/cy)\nDee\tJones\n , \nhttps://x.com/only"), [
+    { name: "Ana Lee", linkedin: "" },
+    { name: "Bo O'Neil", linkedin: "https://www.linkedin.com/in/bo" },
+    { name: "Cy Diaz-Smith", linkedin: "linkedin.com/in/cy" },
+    { name: "Dee Jones", linkedin: "" },
+  ]);
 });

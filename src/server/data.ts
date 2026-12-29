@@ -6,7 +6,7 @@ import { cache } from "react";
 import { getDb } from "@/db";
 import { boardMembers, events, eventSpeakers, settings, speakers, tabs } from "@/db/schema";
 import { type Block, type Content, defaultContent, type SectionKey, sections, tabInput } from "@/lib/content";
-import type { Art, BuiltIn, TeamKey, Tone } from "@/lib/tabs";
+import type { Art, BuiltIn, TeamKey, TeamPart, Tone } from "@/lib/tabs";
 import { isPast } from "@/lib/time";
 
 // Read helpers. cache() removes repeat queries within one page view only,
@@ -65,12 +65,21 @@ export const getContent = cache(async (): Promise<Content> => {
   return Object.fromEntries(entries) as Content;
 });
 
+/** The settings row that keeps which parts of the Team page show. It is apart from their content, so hiding one never clashes with an edit. */
+export const PARTS_KEY = "teamParts";
+export const getTeamParts = cache(async (): Promise<Record<TeamPart, boolean>> => {
+  const [rows, { founders, operating }] = await Promise.all([getSettings(), getContent()]);
+  const saved = (rows.find((r) => r.key === PARTS_KEY)?.value ?? {}) as Partial<Record<TeamPart, boolean>>;
+  // These two had a switch of their own before.
+  return { board: true, analysts: true, founders: founders.visible, operating: operating.visible, ...saved };
+});
+
 export const getBoard = cache(async () =>
   (await getDb()).select().from(boardMembers).orderBy(asc(boardMembers.sort), asc(boardMembers.createdAt)),
 );
 /** Public lists are empty while their tab is hidden, so nothing links to a page that is not there. */
 export const getVisibleTeam = async (team: TeamKey) =>
-  (await getOpenTab("board")) ? (await getBoard()).filter((m) => m.visible && m.team === team) : [];
+  (await getOpenTab("board")) && (await getTeamParts())[team] ? (await getBoard()).filter((m) => m.visible && m.team === team) : [];
 
 export const getSpeakers = cache(async () =>
   (await getDb()).select().from(speakers).orderBy(asc(speakers.sort), asc(speakers.createdAt)),

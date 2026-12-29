@@ -9,7 +9,10 @@ const config: NextConfig = {
   },
   // The Team page used to be called Board.
   async redirects() {
-    return [{ source: "/board", destination: "/team", permanent: false }];
+    return [
+      { source: "/board", destination: "/team", permanent: false },
+      { source: "/admin/founders", destination: "/admin/team/founders", permanent: false },
+    ];
   },
   async headers() {
     return [

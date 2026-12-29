@@ -11,7 +11,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   const tabs = visible.map((t) => ({ slug: t.slug, label: t.label, button: t.kind === "recruiting" }));
   return (
     <>
-      {home.openingEnabled && <script dangerouslySetInnerHTML={{ __html: openingScript }} />}
+      <script dangerouslySetInnerHTML={{ __html: openingScript(home.openingEnabled ? home.openingStyle : null) }} />
       <Header tabs={tabs} />
       <main id="main" tabIndex={-1} className="outline-none">{children}</main>
       <Footer contact={contact} tabs={tabs} />

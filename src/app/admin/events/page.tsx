@@ -1,6 +1,4 @@
-import Link from "next/link";
-import { DeleteEvent } from "@/components/admin/delete-event";
-import { buttons } from "@/components/admin/fields";
+import { EventActions } from "@/components/admin/event-actions";
 import { AddLink, Done, Shell } from "@/components/admin/shell";
 import { isPast, shortDate, timeRange } from "@/lib/time";
 import { requireAdminPage } from "@/server/auth";
@@ -15,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     ["Past", events.filter((e) => isPast(e, now))],
   ] as const;
   return (
-    <Shell title="Events" action={<AddLink href="/admin/events/new">Add event</AddLink>}>
+    <Shell title="Events" page="events" action={<AddLink href="/admin/events/new">Add event</AddLink>}>
       <Done what={done} />
       {!events.length && <p className="text-muted">No events yet. Add the first one and it will appear on the Events page.</p>}
       {groups.map(([name, list]) =>
@@ -28,12 +26,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                   <div className="min-w-0 flex-1 basis-60">
                     <p className="font-medium break-words text-navy">{e.title}</p>
                     <p className="text-sm text-muted">{shortDate(e.startsAt)}, {timeRange(e)}</p>
-                    {!e.published && <p className="text-sm font-medium text-mid">Draft</p>}
+                    {!e.published && <p className="text-sm font-medium text-mid">Draft, not on the site</p>}
                   </div>
-                  <div className="flex gap-2">
-                    <Link href={`/admin/events/${e.id}`} className={buttons.plain} aria-label={`Edit ${e.title}`}>Edit</Link>
-                    <DeleteEvent id={e.id} title={e.title} />
-                  </div>
+                  <EventActions id={e.id} title={e.title} published={e.published} />
                 </li>
               ))}
             </ul>

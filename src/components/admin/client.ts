@@ -102,7 +102,7 @@ export function useUnsavedWarning(dirty: boolean) {
     };
     const onClick = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.("a[href], [data-leaves]");
-      if (!link || link.getAttribute("target") === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (!link || link.hasAttribute("data-stays") || link.getAttribute("target") === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey) return;
       const stop = () => {
         e.preventDefault();
         e.stopPropagation();

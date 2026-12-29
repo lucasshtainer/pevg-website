@@ -1,27 +1,39 @@
 import type { CSSProperties } from "react";
 import { BoardGrid } from "@/components/public/board-grid";
 import { Carousel } from "@/components/public/carousel";
+import { ChartOpening } from "@/components/public/chart-opening";
 import { EventCard } from "@/components/public/event-card";
 import { InkText } from "@/components/public/ink-text";
 import { Journey } from "@/components/public/journey";
+import { LogoOpening } from "@/components/public/logo-opening";
 import { Opening } from "@/components/public/opening";
+import { PaintOpening } from "@/components/public/paint-opening";
 import { RecruitingBanner } from "@/components/public/recruiting-banner";
 import { Skyline } from "@/components/public/skyline";
 import { SpeakerCard } from "@/components/public/speaker-card";
 import { Button, TextLink } from "@/components/public/ui";
+import { ZoomOpening } from "@/components/public/zoom-opening";
 import { Words } from "@/components/public/words";
+import { openingStyles } from "@/lib/content";
 import { fitHeadline } from "@/lib/headline";
 import { getContent, getOpenTab, getPublicEvents, getVisibleTeam, getVisibleSpeakers } from "@/server/data";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ opening?: string | string[] }> }) {
+  const { opening: asked } = await searchParams;
   const [{ home, recruiting }, { upcoming }, speakers, board] = await Promise.all([getContent(), getPublicEvents(), getVisibleSpeakers(), getVisibleTeam("board")]);
   const [aboutOpen, recruitingOpen, team] = await Promise.all([getOpenTab("about"), getOpenTab("recruiting"), getOpenTab("board")]);
   const next = upcoming.slice(0, 3);
   const featured = speakers.filter((s) => s.featured);
   const fit = fitHeadline(home.headline);
+  // The address can ask for one opening, to try it before choosing it in the admin.
+  const opening = openingStyles.find((s) => s === asked) ?? (home.openingEnabled ? home.openingStyle : null);
   return (
     <>
-      {home.openingEnabled && <Opening labels={home.cornerLabels} />}
+      {opening === "scatter" && <Opening labels={home.cornerLabels} />}
+      {opening === "logo" && <LogoOpening />}
+      {opening === "chart" && <ChartOpening />}
+      {opening === "zoom" && <ZoomOpening />}
+      {opening === "paint" && <PaintOpening />}
 
       <section className="overflow-hidden">
         <div className="wrap pt-10 sm:pt-14">

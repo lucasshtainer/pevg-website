@@ -1,7 +1,7 @@
 /** The pages that come with the site. They can be renamed, restyled, reordered and hidden, but not deleted. */
 export const builtInTabs = [
   { kind: "about", slug: "about", label: "About", art: "library", edit: "/admin/about" },
-  { kind: "board", slug: "team", label: "Team", art: "rooftops", edit: "/admin/team" },
+  { kind: "board", slug: "team", label: "Team", art: "rooftops", edit: "/admin/team/board" },
   { kind: "events", slug: "events", label: "Events", art: "hall", edit: "/admin/events" },
   { kind: "speakers", slug: "speakers", label: "Speakers", art: "midtown", edit: "/admin/speakers" },
   { kind: "contact", slug: "contact", label: "Contact", art: "downtown", edit: "/admin/contact" },
@@ -30,3 +30,7 @@ export const takenSlugs: readonly string[] = [...builtInTabs.flatMap((t) => [t.k
 /** The two groups on the Team page, in the order they appear. */
 export const teams = { board: "Board", analysts: "Analysts" } as const;
 export type TeamKey = keyof typeof teams;
+
+/** Everything on the Team page that can be hidden on its own. */
+export const teamParts = { ...teams, founders: "Founding members", operating: "Operating body" } as const;
+export type TeamPart = keyof typeof teamParts;

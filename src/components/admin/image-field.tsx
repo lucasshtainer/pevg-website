@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- previews are local files that Next cannot optimize */
 import { useEffect, useId, useRef, useState } from "react";
-import { buttons } from "./fields";
+import { buttons } from "./styles";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_INPUT = 30 * 1024 * 1024;
