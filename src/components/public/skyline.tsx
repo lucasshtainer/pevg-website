@@ -623,7 +623,7 @@ function Building({ p, i, delay, wakes }: { p: Piece; i: number; delay: number; 
       {p.lights && <path d={p.lights} fill="var(--lit)" className={on ? "hidden" : `lights lights-${i % 4} ${p.tone === "far" ? "lights-far" : ""}`} />}
       <path d={p.detail} fill="none" stroke={inks[p.tone]} strokeWidth={widths[p.tone]} opacity={p.tone === "near" || p.tone === "tower" ? 0.7 : undefined} vectorEffect={LINE} />
       {lit !== "never" && (
-        <g className={`neon ${on ? "is-on" : ""}`} fill="#fff">
+        <g className={`neon ${on ? "is-on" : ""}`} fill="#7cc4f2">
           {windows(p).map((d, k) => <path key={k} d={d} />)}
         </g>
       )}
@@ -631,7 +631,7 @@ function Building({ p, i, delay, wakes }: { p: Piece; i: number; delay: number; 
   );
 }
 
-/** With "wakes", night falls on the building under the pointer and its windows come on. */
+/** With "wakes", the windows of the building under the pointer light up in light blue. */
 function Drawn({ pieces, delay = heroDelay, wakes = false }: { pieces: Piece[]; delay?: (p: Piece) => number; wakes?: boolean }) {
   return pieces.map((p, i) => <Building key={i} p={p} i={i} delay={delay(p)} wakes={wakes} />);
 }

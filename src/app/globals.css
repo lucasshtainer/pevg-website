@@ -310,18 +310,6 @@
 .wakes {
   pointer-events: auto;
 }
-.wakes > path {
-  transition:
-    fill 0.45s ease,
-    stroke 0.45s ease;
-}
-.is-awake {
-  --paper: var(--color-navy);
-  --edge: var(--color-navy);
-}
-.is-awake > path {
-  transition-duration: 0.12s;
-}
 .bird {
   transform-box: fill-box;
   transform-origin: 50% 80%;
